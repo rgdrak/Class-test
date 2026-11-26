@@ -1155,9 +1155,71 @@ function cmdPanel(){
     h('div', { class: 'k spark' }, svg, h('span', { text: 'Last ' + last.length + ' scores' })));
 }
 
-/* ---------- translation engine: Claude (sample) first, MyMemory as fallback ---------- */
+/* ---------- translation engine: Gemini > Groq > OpenRouter > Claude > MyMemory ---------- */
 var ENG = { name: 'ready' };
 var sampleP = null, dictP = null, hiCache = {};
+/* NOTE: keys yahan front-end me hain, isliye koi bhi page source me dekh sakta hai. Public site par daalne se pehle proxy use karo. */
+var AI_KEYS = {
+  gemini: 'AQ.Ab8RN6LtNhlBkGkG6jF18eYt1780IuTNrCSCt6ThCBryQMFd6Q',
+  groq: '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',
+  openrouter: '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'
+};
+var PROVIDERS = [
+  { id: 'gemini', name: 'Gemini', call: function(p, o, sig){
+    var m = o.prec ? 'gemini-pro-latest' : 'gemini-flash-latest';
+    return fetch('https://generativelanguage.googleapis.com/v1beta/models/' + m + ':generateContent', {
+      method: 'POST', signal: sig,
+      headers: { 'Content-Type': 'application/json', 'x-goog-api-key': AI_KEYS.gemini },
+      body: JSON.stringify({ contents: [{ parts: [{ text: p }] }], generationConfig: { temperature: 0.2, responseMimeType: 'application/json' } })
+    }).then(okJson).then(function(j){
+      var c = j.candidates && j.candidates[0], pt = c && c.content && c.content.parts;
+      return pt ? pt.map(function(x){ return x.text || ''; }).join('') : '';
+    });
+  } },
+  { id: 'groq', name: 'Groq', call: function(p, o, sig){
+    return chatCall('https://api.groq.com/openai/v1/chat/completions', AI_KEYS.groq, o.prec ? 'llama-3.3-70b-versatile' : 'llama-3.1-8b-instant', p, sig, true);
+  } },
+  { id: 'openrouter', name: 'OpenRouter', call: function(p, o, sig){
+    return chatCall('https://openrouter.ai/api/v1/chat/completions', AI_KEYS.openrouter, o.prec ? 'google/gemini-2.0-flash-001' : 'meta-llama/llama-3.3-70b-instruct', p, sig, false);
+  } }
+];
+var lastGood = store.get('cq_engine', '');
+function okJson(r){ if (!r.ok) throw new Error('http ' + r.status); return r.json(); }
+function chatCall(url, key, model, p, sig, jsonMode){
+  var body = { model: model, temperature: 0.2, messages: [{ role: 'user', content: p }] };
+  if (jsonMode) body.response_format = { type: 'json_object' };
+  return fetch(url, { method: 'POST', signal: sig, headers: { 'Content-Type': 'application/json', 'Authorization': 'Bearer ' + key }, body: JSON.stringify(body) })
+    .then(okJson).then(function(j){ return (j.choices && j.choices[0] && j.choices[0].message && j.choices[0].message.content) || ''; });
+}
+function parseJSON(s){
+  s = String(s || '').replace(/```json|```/g, '').trim();
+  try { return JSON.parse(s); } catch(e){}
+  var a = s.search(/[\[{]/), b = Math.max(s.lastIndexOf('}'), s.lastIndexOf(']'));
+  if (a >= 0 && b > a) return JSON.parse(s.slice(a, b + 1));
+  throw new Error('bad json');
+}
+function withTimeout(o, ms){
+  var c = new AbortController(), t = setTimeout(function(){ c.abort(); }, ms);
+  if (o && o.signal) { if (o.signal.aborted) c.abort(); else o.signal.addEventListener('abort', function(){ c.abort(); }); }
+  return { signal: c.signal, done: function(){ clearTimeout(t); } };
+}
+async function askAI(prompt, o){
+  o = o || {};
+  var list = PROVIDERS.slice().sort(function(a, b){ return (b.id === lastGood) - (a.id === lastGood); });
+  for (var i = 0; i < list.length; i++) {
+    var P = list[i], w = withTimeout(o, 20000);
+    try {
+      var txt = await P.call(prompt, o, w.signal);
+      w.done();
+      var d = parseJSON(txt);
+      if (d) { ENG.name = P.name; lastGood = P.id; store.set('cq_engine', P.id); return d; }
+    } catch(e){
+      w.done();
+      if (o.signal && o.signal.aborted) throw { code: 'cancelled' };
+    }
+  }
+  throw new Error('all_ai_failed');
+}
 function capOnce(name){
   return (async function(){
     try { if (window.claude && window.claude.use) return await timeout(window.claude.use(name), 8000); } catch(e){}
@@ -1167,18 +1229,23 @@ function capOnce(name){
 function getSample(){ if (!sampleP) sampleP = capOnce('sample'); return sampleP; }
 function getDict(){ if (!dictP) dictP = capOnce('dictation'); return dictP; }
 var TONES = { natural: 'natural and easy to understand', formal: 'formal and polite (use "aap")', casual: 'casual and friendly (use "tum")' };
-async function aiTranslate(sample, text, o){
+function buildPrompt(text, o){
   var en = o.dir === 'en-hi';
-  var prompt = 'You are an expert ' + (en ? 'English to Hindi' : 'Hindi to English') + ' translator. Translate the text inside <text> tags into ' +
+  return 'You are an expert ' + (en ? 'English to Hindi' : 'Hindi to English') + ' translator. Translate the text inside <text> tags into ' +
     (en ? 'correct, natural Hindi written in Devanagari script' : 'correct, natural English') + ', in a ' + (TONES[o.tone] || TONES.natural) +
     ' tone. Keep the meaning, numbers, names, symbols and line breaks. Use correct grammar, gender agreement and spelling. Do not explain anything.\n' +
     'Reply with only one JSON object of this shape: {"translation": string' + (en ? ', "roman": string (the same Hindi written in Roman letters, easy to read aloud)' : '') +
     (o.words ? ', "words": [{"src": string, "tgt": string}] (up to 8 key words with their meaning)' : '') + '}\n<text>\n' + text + '\n</text>';
-  var d = await sample.json(prompt, { modelTier: o.prec ? 'default' : 'quick', signal: o.signal });
+}
+function shape(d){
   var t = String((d && d.translation) || '').trim();
   if (!t) throw { code: 'empty_completion', message: 'empty' };
   var ws = (d && Array.isArray(d.words) ? d.words : []).slice(0, 8).map(function(w){ return { src: String((w && w.src) || ''), tgt: String((w && w.tgt) || '') }; }).filter(function(w){ return w.src && w.tgt; });
   return { translation: t, roman: String((d && d.roman) || '').trim(), words: ws };
+}
+async function aiTranslate(sample, text, o){
+  var d = await sample.json(buildPrompt(text, o), { modelTier: o.prec ? 'default' : 'quick', signal: o.signal });
+  return shape(d);
 }
 async function mmTranslate(text, dir, signal){
   var pair = dir === 'en-hi' ? 'en|hi' : 'hi|en';
@@ -1201,10 +1268,12 @@ async function mmTranslate(text, dir, signal){
 }
 async function translateText(text, o){
   var firstErr = null;
+  try { return shape(await askAI(buildPrompt(text, o), o)); }
+  catch(e){ if (e && e.code === 'cancelled') throw e; firstErr = e; }
   var sample = await getSample();
   if (sample) {
     try { var r = await aiTranslate(sample, text, o); ENG.name = 'Claude AI'; return r; }
-    catch(e){ if (e && e.code === 'cancelled') throw e; firstErr = e; }
+    catch(e){ if (e && e.code === 'cancelled') throw e; }
   }
   try {
     var t = await mmTranslate(text, o.dir, o.signal);
@@ -1216,11 +1285,16 @@ async function translateText(text, o){
   }
 }
 async function translateBatch(arr){
+  try {
+    var d = await askAI('Translate each English string of this JSON array into correct, natural Hindi (Devanagari). Keep numbers, symbols, formulas, math expressions and proper names unchanged. Reply with only a JSON object {"items": [strings]} with the same length and order as the input.\n' + JSON.stringify(arr), {});
+    var a = Array.isArray(d) ? d : d && d.items;
+    if (Array.isArray(a) && a.length === arr.length) return a.map(String);
+  } catch(e){}
   var sample = await getSample();
   if (sample) {
     try {
-      var d = await sample.json('Translate each English string of this JSON array into correct, natural Hindi (Devanagari). Keep numbers, symbols, formulas, math expressions and proper names unchanged. Reply with only a JSON array of strings, the same length and order.\n' + JSON.stringify(arr), { modelTier: 'quick' });
-      if (Array.isArray(d) && d.length === arr.length) return d.map(String);
+      var d2 = await sample.json('Translate each English string of this JSON array into correct, natural Hindi (Devanagari). Keep numbers, symbols, formulas, math expressions and proper names unchanged. Reply with only a JSON array of strings, the same length and order.\n' + JSON.stringify(arr), { modelTier: 'quick' });
+      if (Array.isArray(d2) && d2.length === arr.length) return d2.map(String);
     } catch(e){}
   }
   return Promise.all(arr.map(function(s){ return mmTranslate(s, 'en-hi'); }));
