@@ -1,0 +1,954 @@
+<title>ClassRank Quiz</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Inter:wght@400;500;600&family=JetBrains+Mono:wght@500;700&display=swap">
+<style>
+/* Layout concept: floating glass panels over a slow aurora. Home = setup card + feature stack; quiz = one focused panel; result = report grid (score, rank, subjects, effort plan). */
+:root{
+  --bg:#070b16; --fg:#eaf0ff; --dim:#9aa8c9; --faint:#6d7b9e;
+  --glass:rgba(255,255,255,.05); --glass-2:rgba(255,255,255,.10); --glass-solid:#121a2e;
+  --edge:rgba(255,255,255,.14); --edge-hi:rgba(255,255,255,.26); --field:rgba(255,255,255,.07);
+  --accent:#3de0ff; --accent-soft:rgba(61,224,255,.16); --on-accent:#03222b;
+  --warm:#ffb547; --good:#3ddc97; --good-soft:rgba(61,220,151,.16); --bad:#ff6b81; --bad-soft:rgba(255,107,129,.16);
+  --b1:rgba(61,224,255,.30); --b2:rgba(255,181,71,.20); --b3:rgba(61,220,151,.22);
+  --shadow:0 18px 50px rgba(0,0,0,.40);
+  --font-d:'Space Grotesk',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-b:'Inter',system-ui,-apple-system,'Segoe UI',sans-serif;
+  --font-m:'JetBrains Mono',ui-monospace,Menlo,Consolas,monospace;
+  color-scheme:dark;
+}
+@media (prefers-color-scheme: light){
+  :root:not([data-theme="dark"]){
+    --bg:#e8f0fb; --fg:#0b1530; --dim:#46557a; --faint:#6a7897;
+    --glass:rgba(255,255,255,.50); --glass-2:rgba(255,255,255,.78); --glass-solid:#f6f9ff;
+    --edge:rgba(10,24,60,.13); --edge-hi:rgba(255,255,255,.95); --field:rgba(255,255,255,.85);
+    --accent:#00758f; --accent-soft:rgba(0,117,143,.13); --on-accent:#ffffff;
+    --warm:#b05a00; --good:#087a4e; --good-soft:rgba(8,122,78,.13); --bad:#c0233f; --bad-soft:rgba(192,35,63,.11);
+    --b1:rgba(0,170,210,.30); --b2:rgba(255,170,60,.28); --b3:rgba(40,200,140,.24);
+    --shadow:0 14px 40px rgba(20,40,90,.14);
+    color-scheme:light;
+  }
+}
+:root[data-theme="light"]{
+  --bg:#e8f0fb; --fg:#0b1530; --dim:#46557a; --faint:#6a7897;
+  --glass:rgba(255,255,255,.50); --glass-2:rgba(255,255,255,.78); --glass-solid:#f6f9ff;
+  --edge:rgba(10,24,60,.13); --edge-hi:rgba(255,255,255,.95); --field:rgba(255,255,255,.85);
+  --accent:#00758f; --accent-soft:rgba(0,117,143,.13); --on-accent:#ffffff;
+  --warm:#b05a00; --good:#087a4e; --good-soft:rgba(8,122,78,.13); --bad:#c0233f; --bad-soft:rgba(192,35,63,.11);
+  --b1:rgba(0,170,210,.30); --b2:rgba(255,170,60,.28); --b3:rgba(40,200,140,.24);
+  --shadow:0 14px 40px rgba(20,40,90,.14);
+  color-scheme:light;
+}
+*{box-sizing:border-box}
+body{
+  margin:0; background:var(--bg); color:var(--fg); font:15px/1.55 var(--font-b);
+  padding-block:18px 56px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+button{font-family:inherit;color:inherit}
+.aurora{position:fixed; inset:0; overflow:hidden; pointer-events:none; z-index:-1}
+.aurora i{position:absolute; border-radius:50%; filter:blur(80px); width:46vmax; height:46vmax; animation:drift 26s ease-in-out infinite alternate}
+.aurora i:nth-child(1){background:var(--b1); left:-12vmax; top:-14vmax}
+.aurora i:nth-child(2){background:var(--b2); right:-14vmax; top:18vh; animation-delay:-9s}
+.aurora i:nth-child(3){background:var(--b3); left:22vw; bottom:-24vmax; animation-delay:-17s}
+@keyframes drift{from{transform:translate3d(0,0,0) scale(1)} to{transform:translate3d(4vmax,3vmax,0) scale(1.12)}}
+.wrap{max-width:1040px; margin:0 auto}
+
+.glass{
+  background:linear-gradient(140deg,var(--glass-2),var(--glass));
+  border:1px solid var(--edge); border-radius:22px;
+  box-shadow:var(--shadow), inset 0 1px 0 var(--edge-hi);
+  -webkit-backdrop-filter:blur(20px) saturate(150%); backdrop-filter:blur(20px) saturate(150%);
+}
+@supports not ((backdrop-filter:blur(1px)) or (-webkit-backdrop-filter:blur(1px))){ .glass{background:var(--glass-solid)} }
+.card{padding:20px}
+.lbl{display:block; margin:0 0 8px; font:600 11px var(--font-b); letter-spacing:.13em; text-transform:uppercase; color:var(--dim)}
+.note{margin:0; color:var(--dim); font-size:13px}
+h1,h2,h3{font-family:var(--font-d); text-wrap:balance; margin:0}
+
+/* top bar */
+.top{display:flex; align-items:center; justify-content:space-between; gap:12px; flex-wrap:wrap; margin-bottom:22px}
+.brand{display:flex; align-items:center; gap:10px; font:700 19px var(--font-d); letter-spacing:-.01em}
+.brand svg{width:30px; height:30px; color:var(--accent)}
+.tabs{display:flex; gap:4px; padding:4px; border-radius:15px}
+.tab{border:0; background:transparent; color:var(--dim); padding:8px 15px; border-radius:11px; font:600 14px var(--font-b); cursor:pointer}
+.tab[aria-current="page"]{background:var(--accent-soft); color:var(--fg)}
+.tab:focus-visible,.btn:focus-visible,.cls:focus-visible,.opt:focus-visible,summary:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+
+/* buttons */
+.btn{display:inline-flex; align-items:center; justify-content:center; gap:8px; border:1px solid transparent; border-radius:14px; padding:13px 22px; font:600 15px var(--font-b); cursor:pointer; background:var(--accent); color:var(--on-accent); transition:transform .15s, box-shadow .15s}
+.btn:hover{transform:translateY(-1px); box-shadow:0 8px 28px var(--accent-soft)}
+.btn.ghost{background:var(--glass); color:var(--fg); border-color:var(--edge)}
+.btn.ghost:hover{border-color:var(--accent)}
+.btn[disabled]{opacity:.5; cursor:default; transform:none; box-shadow:none}
+
+/* home */
+.home{display:grid; gap:18px; grid-template-columns:minmax(0,1.5fr) minmax(0,1fr); align-items:start}
+.hero{padding:28px}
+.hero h1{font-size:clamp(30px,6vw,50px); line-height:1.04; letter-spacing:-.03em; margin-bottom:12px}
+.hero h1 em{font-style:normal; color:var(--accent)}
+.lede{color:var(--dim); max-width:54ch; margin:0 0 22px}
+.field{margin-bottom:20px}
+.inp{width:100%; background:var(--field); border:1px solid var(--edge); border-radius:13px; padding:12px 14px; color:var(--fg); font:500 16px var(--font-b)}
+.inp:focus-visible{outline:2px solid var(--accent); outline-offset:2px}
+.cls-grid{display:grid; grid-template-columns:repeat(auto-fill,minmax(64px,1fr)); gap:8px}
+.cls{display:flex; flex-direction:column; align-items:center; gap:1px; padding:10px 4px; border-radius:14px; border:1px solid var(--edge); background:var(--glass); cursor:pointer; transition:border-color .15s, background .15s}
+.cls b{font:700 21px var(--font-d)}
+.cls small{font:500 11px var(--font-m); color:var(--dim)}
+.cls:hover{border-color:var(--accent)}
+.cls[aria-pressed="true"]{border-color:var(--accent); background:var(--accent-soft); box-shadow:0 0 0 1px var(--accent)}
+.chips{display:flex; flex-wrap:wrap; gap:6px; margin-bottom:8px}
+.chip{padding:5px 11px; border-radius:99px; border:1px solid var(--edge); background:var(--glass); font:500 12.5px var(--font-b)}
+.start-row{display:flex; align-items:center; gap:14px; flex-wrap:wrap; margin-top:18px}
+.feat{display:grid; gap:12px}
+.feat .glass{padding:16px 18px}
+.feat h3{font-size:17px; margin-bottom:3px}
+.feat p{margin:0; color:var(--dim); font-size:13.5px}
+.feat .ic{width:34px; height:34px; border-radius:11px; display:grid; place-items:center; background:var(--accent-soft); color:var(--accent); margin-bottom:10px}
+.feat .ic svg{width:18px; height:18px}
+
+/* quiz */
+.quiz{max-width:780px; margin:0 auto}
+.qhead{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-bottom:10px}
+.qmeta{display:flex; align-items:center; gap:10px; min-width:0; flex-wrap:wrap}
+.pill{display:inline-block; padding:4px 11px; border-radius:99px; background:var(--accent-soft); color:var(--fg); font:600 12px var(--font-b)}
+.qn{font:600 13px var(--font-m); color:var(--dim)}
+.tnum{font:700 22px var(--font-m); min-width:2.4ch; text-align:right}
+.tnum.low{color:var(--bad)}
+.segs{display:flex; gap:4px; margin-bottom:12px}
+.seg{flex:1; height:6px; border-radius:4px; background:var(--glass-2)}
+.seg.ok{background:var(--good)} .seg.bad{background:var(--bad)} .seg.cur{background:var(--accent)}
+.tline{height:4px; background:var(--glass-2); border-radius:4px; overflow:hidden; margin-bottom:16px}
+.tfill{height:100%; background:var(--accent); transform-origin:left center; transition:transform .2s linear; width:100%}
+.tfill.low{background:var(--bad)}
+.qcard{padding:24px}
+.qtext{font-size:clamp(20px,4.2vw,28px); line-height:1.25; letter-spacing:-.01em; margin:4px 0 20px}
+.opts{display:grid; gap:10px}
+.opt{display:flex; align-items:center; gap:12px; width:100%; text-align:left; padding:13px 14px; border-radius:15px; border:1px solid var(--edge); background:var(--glass); font:500 16px var(--font-b); cursor:pointer; transition:border-color .15s, background .15s, opacity .15s}
+.opt .k{flex:none; width:30px; height:30px; border-radius:9px; display:grid; place-items:center; background:var(--glass-2); font:700 13px var(--font-m)}
+.opt .tx{min-width:0; overflow-wrap:anywhere}
+.opt:hover:not(:disabled){border-color:var(--accent)}
+.opt:disabled{cursor:default}
+.opt.ok{border-color:var(--good); background:var(--good-soft)}
+.opt.ok .k{background:var(--good); color:#04210f}
+.opt.bad{border-color:var(--bad); background:var(--bad-soft)}
+.opt.bad .k{background:var(--bad); color:#2a0610}
+.opt.dim{opacity:.5}
+.qfoot{display:flex; align-items:center; justify-content:space-between; gap:12px; margin-top:18px; min-height:48px}
+.verdict{font:600 14px var(--font-b)}
+.verdict.ok{color:var(--good)} .verdict.bad{color:var(--bad)}
+
+/* result */
+.res{display:grid; gap:16px; grid-template-columns:minmax(0,1.1fr) minmax(0,1fr); grid-template-areas:"hero rank" "subj plan" "rev plan"; align-items:start}
+.a-hero{grid-area:hero} .a-rank{grid-area:rank} .a-subj{grid-area:subj} .a-plan{grid-area:plan} .a-rev{grid-area:rev}
+.hero-r{display:flex; gap:22px; align-items:center; flex-wrap:wrap}
+.ring{position:relative; width:150px; height:150px; flex:none; --rc:var(--accent)}
+.ring.good{--rc:var(--good)} .ring.warm{--rc:var(--warm)} .ring.bad{--rc:var(--bad)}
+.ring svg{width:100%; height:100%; transform:rotate(-90deg); display:block}
+.ring .tr{stroke:var(--glass-2)}
+.ring .pg{stroke:var(--rc); animation:ringIn 1.1s ease-out}
+@keyframes ringIn{from{stroke-dashoffset:var(--c)}}
+.ring .pv{position:absolute; inset:0; display:grid; place-items:center; font:700 38px var(--font-d)}
+.hero-r .tx{flex:1 1 220px; min-width:0}
+.hero-r h2{font-size:26px; margin-bottom:6px}
+.hero-r p{margin:0; color:var(--dim)}
+.stats{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:10px; margin-top:18px}
+.stat{padding:12px; border-radius:14px; background:var(--glass); border:1px solid var(--edge)}
+.stat b{display:block; font:700 20px var(--font-m)}
+.stat span{font-size:12px; color:var(--dim)}
+.rk{display:flex; align-items:baseline; gap:8px}
+.rk b{font:700 60px/1 var(--font-d); color:var(--warm)}
+.rk span{font:600 18px var(--font-m); color:var(--dim)}
+.pbar{position:relative; height:10px; border-radius:6px; background:var(--glass-2); margin:14px 0 8px; overflow:visible}
+.pbar i{position:absolute; left:0; top:0; bottom:0; border-radius:6px; background:linear-gradient(90deg,var(--accent),var(--warm))}
+.status{display:inline-block; margin-top:10px; padding:3px 10px; border-radius:99px; font:600 11.5px var(--font-b); background:var(--glass-2); color:var(--dim)}
+.sub-row{display:grid; grid-template-columns:minmax(0,92px) minmax(0,1fr) 42px; gap:10px; align-items:center; margin:10px 0}
+.sub-row .nm{font-weight:600; font-size:14px; overflow-wrap:anywhere}
+.track{height:10px; border-radius:6px; background:var(--glass-2); overflow:hidden}
+.track i{display:block; height:100%; border-radius:6px; background:var(--accent)}
+.track i.good{background:var(--good)} .track i.warm{background:var(--warm)} .track i.bad{background:var(--bad)}
+.sub-row .sc{font:600 13px var(--font-m); text-align:right; color:var(--dim)}
+.plan-big{font:700 30px/1.1 var(--font-m); letter-spacing:-.02em; margin:2px 0 4px}
+.plan-big small{font:500 13px var(--font-b); color:var(--dim); letter-spacing:0}
+.split{margin:16px 0 4px}
+.split .sub-row i.fx{background:var(--warm)}
+.tag{display:inline-block; margin-left:6px; padding:1px 7px; border-radius:99px; background:var(--bad-soft); color:var(--bad); font:600 10.5px var(--font-b); vertical-align:middle}
+.routine{margin:10px 0 0; padding-left:18px; color:var(--fg)}
+.routine li{margin:6px 0}
+.goal{margin-top:14px; padding:12px 14px; border-radius:14px; background:var(--accent-soft); font-size:14px}
+details.rv{border-top:1px solid var(--edge); padding:10px 0}
+details.rv:first-of-type{border-top:0}
+details.rv summary{cursor:pointer; display:flex; gap:10px; align-items:flex-start; list-style:none}
+details.rv summary::-webkit-details-marker{display:none}
+.rv .badge{flex:none; font:700 11px var(--font-m); padding:2px 8px; border-radius:99px; margin-top:3px}
+.badge.ok{background:var(--good-soft); color:var(--good)} .badge.bad{background:var(--bad-soft); color:var(--bad)}
+.rv .qq{min-width:0; overflow-wrap:anywhere; font-weight:500}
+.rv .ans{margin:8px 0 2px 0; font-size:14px; color:var(--dim)}
+.rv .ans b{color:var(--fg)}
+.actions{display:flex; gap:10px; flex-wrap:wrap; margin-top:4px}
+.copybox{width:100%; margin-top:10px; min-height:140px; background:var(--field); color:var(--fg); border:1px solid var(--edge); border-radius:12px; padding:10px; font:13px/1.45 var(--font-m)}
+
+/* leaderboard */
+.boardv{max-width:820px; margin:0 auto}
+.boardv h1{font-size:clamp(26px,5vw,38px); letter-spacing:-.02em; margin-bottom:6px}
+.pick{display:flex; flex-wrap:wrap; gap:6px; margin:16px 0}
+.pick .cls{padding:7px 12px; flex-direction:row; border-radius:12px}
+.pick .cls b{font-size:15px}
+.lrow{display:grid; grid-template-columns:44px minmax(0,1fr) 56px 64px; gap:10px; align-items:center; padding:11px 12px; border-radius:14px}
+.lrow+.lrow{margin-top:4px}
+.lrow.head{font:600 11px var(--font-b); letter-spacing:.1em; text-transform:uppercase; color:var(--dim); padding-block:4px}
+.lrow .rnk{font:700 16px var(--font-m); color:var(--dim)}
+.lrow.r1 .rnk{color:var(--warm)}
+.lrow .who{min-width:0; overflow-wrap:anywhere; font-weight:600}
+.lrow .who em{font-style:normal; font:500 11px var(--font-b); color:var(--dim); margin-left:6px}
+.lrow .pc,.lrow .pt{font:600 14px var(--font-m); text-align:right}
+.lrow.me{background:var(--accent-soft); box-shadow:inset 0 0 0 1px var(--accent)}
+.lrow.ghost .who{color:var(--dim); font-weight:500}
+.gap{text-align:center; color:var(--faint); letter-spacing:.3em; margin:2px 0}
+.skel{color:var(--dim); padding:18px 6px}
+
+@media (max-width:860px){
+  .home{grid-template-columns:minmax(0,1fr)}
+  .res{grid-template-columns:minmax(0,1fr); grid-template-areas:"hero" "rank" "subj" "plan" "rev"}
+}
+@media (max-width:420px){
+  .hero{padding:22px 18px}
+  .qcard{padding:18px}
+  .lrow{grid-template-columns:36px minmax(0,1fr) 48px 56px; gap:8px; padding:10px 8px}
+}
+@media (prefers-reduced-motion: reduce){
+  .aurora i,.ring .pg{animation:none}
+  .btn,.cls,.opt,.tfill{transition:none}
+}
+</style>
+
+<div class="aurora" aria-hidden="true"><i></i><i></i><i></i></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><ellipse cx="16" cy="16" rx="13" ry="6" transform="rotate(-28 16 16)"/><circle cx="16" cy="16" r="4.2" fill="currentColor" stroke="none"/><circle cx="26" cy="9.6" r="2" fill="currentColor" stroke="none"/></svg>
+      ClassRank
+    </div>
+    <nav class="tabs glass" aria-label="Menu">
+      <button class="tab" id="tab-home" type="button">Test</button>
+      <button class="tab" id="tab-board" type="button">Leaderboard</button>
+    </nav>
+  </header>
+  <main id="app"></main>
+</div>
+
+<script type="application/json" id="bank-data">
+{
+"subjects":{
+ "a":["Maths","EVS","English","GK"],
+ "b":["Maths","Science","English","Social Sc."],
+ "c":["Physics","Chemistry","Maths","English"]
+},
+"classes":{
+"1":{"g":"a","q":[
+ ["What is 5 + 3?","8","7","9","6"],
+ ["Which number comes after 19?","20","18","21","19"],
+ ["How many sides does a triangle have?","3","4","2","5"],
+ ["Which animal gives us milk?","Cow","Lion","Tiger","Eagle"],
+ ["We see with our ___.","Eyes","Ears","Nose","Hands"],
+ ["Which of these is a fruit?","Mango","Potato","Onion","Spinach"],
+ ["Which is the first letter of the alphabet?","A","B","C","Z"],
+ ["Choose the right word: ___ apple a day.","An","A","The","On"],
+ ["What is the opposite of 'hot'?","Cold","Warm","Big","Red"],
+ ["How many days are there in a week?","7","5","6","8"],
+ ["What colour is the sky on a clear day?","Blue","Green","Red","Black"],
+ ["Which is the national animal of India?","Tiger","Lion","Elephant","Peacock"]
+]},
+"2":{"g":"a","q":[
+ ["What is 12 − 5?","7","6","8","17"],
+ ["What is 4 × 2?","8","6","10","12"],
+ ["Which number is greater?","54","45","Both are equal","9"],
+ ["Plants make their food using ___.","Sunlight","Moonlight","Darkness","Sand"],
+ ["Which animal lives in water?","Fish","Dog","Cow","Parrot"],
+ ["Which part of a plant takes in water from the soil?","Root","Leaf","Flower","Fruit"],
+ ["What is the plural of 'book'?","Books","Bookes","Bookies","Book"],
+ ["Which word is a noun?","Apple","Run","Quickly","Happy"],
+ ["What is the opposite of 'up'?","Down","Over","Top","High"],
+ ["Which festival is called the festival of lights?","Diwali","Holi","Eid","Lohri"],
+ ["How many months are there in a year?","12","10","11","13"],
+ ["What is the capital of India?","New Delhi","Mumbai","Kolkata","Chennai"]
+]},
+"3":{"g":"a","q":[
+ ["What is 7 × 6?","42","36","48","49"],
+ ["What is 100 − 37?","63","73","67","53"],
+ ["How many centimetres make 1 metre?","100","10","1000","50"],
+ ["Which gas do humans need to breathe?","Oxygen","Carbon dioxide","Nitrogen","Hydrogen"],
+ ["Which organ pumps blood in the body?","Heart","Lungs","Stomach","Brain"],
+ ["Which of these is a source of light?","Sun","Moon","Mirror","Book"],
+ ["Choose the past tense of 'go'.","Went","Goed","Gone","Going"],
+ ["Which word is a pronoun?","She","Table","Green","Jump"],
+ ["What is the opposite of 'brave'?","Cowardly","Strong","Bold","Fearless"],
+ ["Who is called the Father of the Nation in India?","Mahatma Gandhi","Jawaharlal Nehru","Sardar Patel","B. R. Ambedkar"],
+ ["Which planet is called the Red Planet?","Mars","Venus","Jupiter","Saturn"],
+ ["How many colours are there in the Indian national flag?","3","2","4","5"]
+]},
+"4":{"g":"a","q":[
+ ["What is 144 ÷ 12?","12","10","14","11"],
+ ["What is the perimeter of a square with side 5 cm?","20 cm","25 cm","10 cm","15 cm"],
+ ["Which fraction is equal to 1/2?","2/4","1/4","3/4","2/3"],
+ ["Which of these animals is a herbivore?","Cow","Lion","Tiger","Wolf"],
+ ["Water changing into vapour is called ___.","Evaporation","Condensation","Freezing","Melting"],
+ ["Which vitamin do we get from sunlight?","Vitamin D","Vitamin A","Vitamin C","Vitamin K"],
+ ["Choose the correct sentence.","She goes to school every day.","She go to school every day.","She going to school every day.","She gone to school every day."],
+ ["A group of lions is called a ___.","Pride","Herd","Pack","Flock"],
+ ["Which word is an adjective?","Beautiful","Garden","Sing","Quickly"],
+ ["Which is the national bird of India?","Peacock","Parrot","Sparrow","Crow"],
+ ["What is the capital of France?","Paris","Rome","Berlin","Madrid"],
+ ["Which is the national flower of India?","Lotus","Rose","Marigold","Jasmine"]
+]},
+"5":{"g":"a","q":[
+ ["What is 3/4 of 100?","75","25","50","80"],
+ ["What is 0.5 + 0.25?","0.75","0.7","0.55","0.8"],
+ ["How many degrees are there in a right angle?","90°","45°","180°","60°"],
+ ["Which organ helps us digest food?","Stomach","Lungs","Heart","Kidney"],
+ ["Which is the hardest natural substance?","Diamond","Gold","Iron","Chalk"],
+ ["The Earth takes about how long to go around the Sun?","365 days","24 hours","30 days","7 days"],
+ ["Choose the plural of 'child'.","Children","Childs","Childes","Childrens"],
+ ["A word that describes a verb is called a(n) ___.","Adverb","Noun","Adjective","Pronoun"],
+ ["Choose a synonym of 'huge'.","Enormous","Tiny","Narrow","Weak"],
+ ["Who wrote the Indian national anthem?","Rabindranath Tagore","Bankim Chandra Chatterjee","Sarojini Naidu","Mahatma Gandhi"],
+ ["Which is the largest continent?","Asia","Africa","Europe","Australia"],
+ ["In which year did India become independent?","1947","1950","1942","1930"]
+]},
+"6":{"g":"b","q":[
+ ["What is the HCF of 12 and 18?","6","3","9","36"],
+ ["What is the value of 2³?","8","6","9","12"],
+ ["Which of these is a prime number?","17","15","21","27"],
+ ["Which of these is a non-living thing?","Stone","Grass","Ant","Fungus"],
+ ["Which part of a plant carries out photosynthesis?","Leaf","Root","Stem","Seed"],
+ ["Which of these is a good conductor of electricity?","Copper","Rubber","Wood","Plastic"],
+ ["Choose the correct article: She waited for ___ hour.","An","A","The","No article needed"],
+ ["Which sentence is in the passive voice?","The cake was eaten by Riya.","Riya ate the cake.","Riya is eating the cake.","Riya will eat the cake."],
+ ["Identify the conjunction: 'I was tired but I kept working.'","but","tired","kept","working"],
+ ["Who was the first Prime Minister of India?","Jawaharlal Nehru","Sardar Patel","Lal Bahadur Shastri","Rajendra Prasad"],
+ ["The Harappan civilisation developed along which river?","Indus","Ganga","Brahmaputra","Godavari"],
+ ["Which line divides the Earth into Northern and Southern Hemispheres?","Equator","Prime Meridian","Tropic of Cancer","Tropic of Capricorn"]
+]},
+"7":{"g":"b","q":[
+ ["What is the value of (−5) × (−4)?","20","−20","−9","9"],
+ ["Simplify: 3/5 + 1/5","4/5","4/10","2/5","3/25"],
+ ["What is the area of a rectangle 8 cm long and 5 cm wide?","40 cm²","26 cm²","13 cm²","80 cm²"],
+ ["Which acid is present in lemon?","Citric acid","Acetic acid","Lactic acid","Hydrochloric acid"],
+ ["Which instrument is used to measure body temperature?","Clinical thermometer","Barometer","Lactometer","Speedometer"],
+ ["Which system carries blood around the body?","Circulatory system","Digestive system","Excretory system","Respiratory system"],
+ ["Choose the correct tense: 'She ___ a letter yesterday.'","wrote","writes","written","write"],
+ ["Choose a synonym of 'rapid'.","Quick","Slow","Late","Heavy"],
+ ["Which of these is a proper noun?","Mumbai","city","river","mountain"],
+ ["Who built the Taj Mahal?","Shah Jahan","Akbar","Aurangzeb","Humayun"],
+ ["The ozone layer is found in which layer of the atmosphere?","Stratosphere","Troposphere","Mesosphere","Exosphere"],
+ ["Which Delhi Sultanate ruler introduced token currency?","Muhammad bin Tughluq","Alauddin Khalji","Balban","Iltutmish"]
+]},
+"8":{"g":"b","q":[
+ ["What is the square root of 169?","13","12","14","15"],
+ ["Expand (a + b)².","a² + 2ab + b²","a² + b²","a² − 2ab + b²","2a + 2b"],
+ ["What is 15% of 200?","30","15","20","45"],
+ ["The SI unit of force is ___.","Newton","Joule","Watt","Pascal"],
+ ["Which gas is released during photosynthesis?","Oxygen","Carbon dioxide","Nitrogen","Methane"],
+ ["Which blood cells help fight infection?","White blood cells","Red blood cells","Platelets","Haemoglobin"],
+ ["Choose the correct form: 'The children ___ playing in the garden.'","are","is","was","has"],
+ ["Which is the correct spelling?","Necessary","Neccessary","Necesary","Neccesary"],
+ ["Identify the figure of speech: 'The wind whispered through the trees.'","Personification","Simile","Metaphor","Hyperbole"],
+ ["The Revolt of 1857 began at ___.","Meerut","Delhi","Kanpur","Jhansi"],
+ ["Who is called the 'Iron Man of India'?","Sardar Vallabhbhai Patel","Subhas Chandra Bose","Bhagat Singh","Lala Lajpat Rai"],
+ ["The Indian Constitution came into effect on ___.","26 January 1950","15 August 1947","26 November 1949","2 October 1950"]
+]},
+"9":{"g":"b","q":[
+ ["What is the value of (x + y)(x − y)?","x² − y²","x² + y²","x² − 2xy + y²","2x"],
+ ["Which of these is an irrational number?","√2","0.75","22/7","√16"],
+ ["What is the sum of the angles of a triangle?","180°","90°","270°","360°"],
+ ["The SI unit of work is ___.","Joule","Newton","Watt","Pascal"],
+ ["Which cell organelle is called the powerhouse of the cell?","Mitochondria","Nucleus","Ribosome","Golgi body"],
+ ["Speed is equal to distance divided by ___.","Time","Mass","Force","Area"],
+ ["Choose the correct form: 'If I ___ you, I would apologise.'","were","was","am","be"],
+ ["Choose the correct reported speech: He said, 'I am tired.'","He said that he was tired.","He said that he is tired.","He said that I am tired.","He said that he were tired."],
+ ["Choose a synonym of 'benevolent'.","Kind","Cruel","Lazy","Proud"],
+ ["The French Revolution began in the year ___.","1789","1776","1799","1815"],
+ ["Which is the largest Indian state by area?","Rajasthan","Madhya Pradesh","Maharashtra","Uttar Pradesh"],
+ ["Who is the head of state in India?","The President","The Prime Minister","The Chief Justice","The Speaker"]
+]},
+"10":{"g":"b","q":[
+ ["What are the roots of x² − 5x + 6 = 0?","2 and 3","1 and 6","−2 and −3","2 and −3"],
+ ["What is the value of sin 30°?","1/2","√3/2","1","1/√2"],
+ ["The nth term of an AP with first term a and common difference d is ___.","a + (n − 1)d","a + nd","a − (n − 1)d","a·dⁿ"],
+ ["What is the chemical formula of baking soda?","NaHCO₃","Na₂CO₃","NaOH","NaCl"],
+ ["Which lens is used to correct short-sightedness (myopia)?","Concave lens","Convex lens","Bifocal lens","Plane glass"],
+ ["What is the pH of a neutral solution at 25°C?","7","0","14","1"],
+ ["Choose the correct form: 'She ___ been working here since 2020.'","has","have","is","was"],
+ ["Choose the correct passive: 'They are building a bridge.'","A bridge is being built by them.","A bridge was built by them.","A bridge is built by them.","A bridge has been built by them."],
+ ["Which of these is a complex sentence?","Although it rained, we went out.","We went out.","It rained and we stayed.","Go outside."],
+ ["Who led the Dandi March in 1930?","Mahatma Gandhi","Subhas Chandra Bose","Jawaharlal Nehru","Bhagat Singh"],
+ ["Which type of soil is best suited for cotton?","Black soil","Alluvial soil","Red soil","Laterite soil"],
+ ["Which of these is a primary sector activity?","Farming","Banking","Car manufacturing","Software development"]
+]},
+"11":{"g":"c","q":[
+ ["What is the dimensional formula of force?","[M L T⁻²]","[M L² T⁻²]","[M L T⁻¹]","[M L⁻¹ T⁻²]"],
+ ["What is the approximate escape velocity from the Earth?","11.2 km/s","7.9 km/s","9.8 km/s","15 km/s"],
+ ["Which law is expressed as F = ma?","Newton's second law","Newton's first law","Newton's third law","Law of gravitation"],
+ ["What is the atomic number of carbon?","6","12","8","14"],
+ ["What is the shape of a methane molecule?","Tetrahedral","Planar","Linear","Octahedral"],
+ ["Which quantum number defines the shape of an orbital?","Azimuthal (l)","Principal (n)","Magnetic (m)","Spin (s)"],
+ ["What is the derivative of sin x?","cos x","−cos x","−sin x","tan x"],
+ ["How many subsets does a set with 3 elements have?","8","6","3","9"],
+ ["What is the value of log₁₀ 1000?","3","10","100","2"],
+ ["Choose the correct form: 'Each of the students ___ a book.'","has","have","are having","were"],
+ ["Who wrote 'Brevity is the soul of wit'?","William Shakespeare","Charles Dickens","John Milton","Jane Austen"],
+ ["What is the meaning of 'ephemeral'?","Short-lived","Everlasting","Huge","Ancient"]
+]},
+"12":{"g":"c","q":[
+ ["What is the SI unit of capacitance?","Farad","Henry","Tesla","Weber"],
+ ["Which phenomenon demonstrates the wave nature of light?","Interference","Photoelectric effect","Compton effect","Emission of X-rays"],
+ ["According to Ohm's law, V is equal to ___.","IR","I/R","R/I","I²R"],
+ ["What is the IUPAC name of CH₃CH₂OH?","Ethanol","Methanol","Ethanal","Propanol"],
+ ["What is the hybridisation of carbon in ethene?","sp²","sp","sp³","sp³d"],
+ ["What is the unit of the rate constant for a first-order reaction?","s⁻¹","mol L⁻¹ s⁻¹","L mol⁻¹ s⁻¹","mol s"],
+ ["What is ∫ (1/x) dx?","ln|x| + C","−1/x² + C","x²/2 + C","eˣ + C"],
+ ["What is the determinant of the 3 × 3 identity matrix?","1","0","3","−1"],
+ ["What is d/dx (eˣ)?","eˣ","x·eˣ⁻¹","ln x","1/eˣ"],
+ ["Who wrote the novel 'The Guide'?","R. K. Narayan","Mulk Raj Anand","Raja Rao","Ruskin Bond"],
+ ["Choose the correct word: 'Hardly had he arrived ___ it started to rain.'","when","than","then","as"],
+ ["Choose the antonym of 'verbose'.","Concise","Wordy","Talkative","Lengthy"]
+]}
+}
+}
+</script>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- data ---------- */
+var BANK = JSON.parse(document.getElementById('bank-data').textContent);
+var SUBJ = BANK.subjects, CL = BANK.classes;
+function subjectsOf(c){ return SUBJ[CL[c].g]; }
+function limitOf(c){ return c <= 5 ? 40 : (c <= 10 ? 30 : 45); }
+
+/* ---------- helpers ---------- */
+var app = document.getElementById('app');
+function h(tag, props){
+  var el = document.createElement(tag);
+  if (props) Object.keys(props).forEach(function(k){
+    var v = props[k];
+    if (v == null || v === false) return;
+    if (k === 'class') el.className = v;
+    else if (k === 'text') el.textContent = v;
+    else if (k.indexOf('on') === 0) el.addEventListener(k.slice(2), v);
+    else el.setAttribute(k, v === true ? '' : v);
+  });
+  for (var i = 2; i < arguments.length; i++) append(el, arguments[i]);
+  return el;
+}
+function append(el, kid){
+  if (kid == null || kid === false) return;
+  if (Array.isArray(kid)) { kid.forEach(function(k){ append(el, k); }); return; }
+  el.appendChild(kid.nodeType ? kid : document.createTextNode(String(kid)));
+}
+function svgEl(tag, attrs){
+  var e = document.createElementNS('http://www.w3.org/2000/svg', tag);
+  Object.keys(attrs).forEach(function(k){ e.setAttribute(k, attrs[k]); });
+  return e;
+}
+var store = {
+  get: function(k, d){ try { var v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch(e){ return d; } },
+  set: function(k, v){ try { localStorage.setItem(k, JSON.stringify(v)); } catch(e){} }
+};
+function shuffle(a){
+  a = a.slice();
+  for (var i = a.length - 1; i > 0; i--){ var j = Math.floor(Math.random() * (i + 1)); var t = a[i]; a[i] = a[j]; a[j] = t; }
+  return a;
+}
+function timeout(p, ms){
+  return Promise.race([p, new Promise(function(_, rej){ setTimeout(function(){ rej(new Error('timeout')); }, ms); })]);
+}
+function fmtMin(m){
+  var hh = Math.floor(m / 60), mm = m % 60;
+  return (hh ? hh + ' ghanta' : '') + (hh && mm ? ' ' : '') + (mm ? mm + ' min' : '');
+}
+function fmtSecs(s){
+  var m = Math.floor(s / 60), r = s % 60;
+  return m ? m + 'm ' + (r < 10 ? '0' : '') + r + 's' : r + 's';
+}
+var ICON = {
+  report: '<path d="M5 20V10M12 20V4M19 20v-7"/>',
+  rank: '<path d="M8 21h8M12 17v4M7 4h10v5a5 5 0 0 1-10 0V4zM17 5h3v2a3 3 0 0 1-3 3M7 5H4v2a3 3 0 0 0 3 3"/>',
+  plan: '<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'
+};
+function icon(name){
+  var s = svgEl('svg', {viewBox:'0 0 24 24', fill:'none', stroke:'currentColor', 'stroke-width':'2', 'stroke-linecap':'round', 'stroke-linejoin':'round', 'aria-hidden':'true'});
+  s.innerHTML = ICON[name];
+  return s;
+}
+
+/* ---------- state ---------- */
+var S = {
+  view: 'home', cls: 6, name: '', qs: [], idx: 0, answers: [], limit: 30,
+  deadline: 0, timer: null, locked: false, result: null, boardCls: 6, el: {}
+};
+S.name = String(store.get('cq_name', '') || '');
+var savedCls = Number(store.get('cq_cls', 6));
+S.cls = (savedCls >= 1 && savedCls <= 12) ? savedCls : 6;
+S.boardCls = S.cls;
+
+/* ---------- shared backend (db + user), with local fallback ---------- */
+var identP = null;
+function getIdent(){
+  if (!identP) identP = (async function(){
+    var db = null, uid = null;
+    try {
+      if (window.claude && window.claude.use) {
+        db = await timeout(window.claude.use('db'), 5000).catch(function(){ return null; });
+        var u = await timeout(window.claude.use('user'), 5000).catch(function(){ return null; });
+        if (u) uid = await u.id();
+      }
+    } catch(e){}
+    return { db: db, uid: uid };
+  })();
+  return identP;
+}
+function normRow(o, id){
+  return {
+    id: id,
+    name: String((o && o.name) || 'Student').slice(0, 24),
+    pct: Number(o && o.pct) || 0,
+    points: Number(o && o.points) || 0,
+    secs: Number(o && o.secs) || 0
+  };
+}
+function localRows(cls){
+  return store.get('cq_local_' + cls, []).map(function(x){ return normRow(x, x.id); });
+}
+async function fetchBoard(cls){
+  var ident = await getIdent();
+  if (ident.db) {
+    try {
+      var snap = await timeout(ident.db.collection('board_c' + cls).orderBy('points', 'desc').limit(200).get(), 8000);
+      return { rows: snap.docs.map(function(d){ return normRow(d.data(), d.id); }), shared: true, ident: ident };
+    } catch(e){}
+  }
+  return { rows: localRows(cls), shared: false, ident: ident };
+}
+function myIdFor(board, name){
+  return (board.shared && board.ident.uid) ? board.ident.uid : 'l:' + String(name || 'Guest').toLowerCase();
+}
+function ghostRows(){
+  var pcts = [92, 83, 75, 66, 58, 50, 42, 33];
+  return pcts.map(function(p, i){
+    var c = Math.round(p / 100 * 12);
+    return { id: 'g' + i, name: 'Benchmark ' + p + '%', pct: Math.round(c / 12 * 100), points: c * 120, secs: 150 + i * 14, ghost: true };
+  });
+}
+function sortRows(a){
+  return a.slice().sort(function(x, y){ return (y.points - x.points) || (x.secs - y.secs); });
+}
+function buildField(rows, excludeId){
+  var real = rows.filter(function(r){ return r.id !== excludeId; });
+  var ghosts = real.length < 10 ? ghostRows() : [];
+  return { list: real.concat(ghosts), ghosts: ghosts.length };
+}
+async function saveBest(r, ident){
+  var rec = { name: r.name, pct: r.pct, points: r.points, secs: r.secs, correct: r.correct, total: r.total };
+  var key = 'cq_local_' + r.cls, rows = store.get(key, []);
+  var id = 'l:' + r.name.toLowerCase();
+  var i = -1;
+  rows.forEach(function(x, k){ if (x.id === id) i = k; });
+  var row = { id: id, name: rec.name, pct: rec.pct, points: rec.points, secs: rec.secs };
+  if (i < 0) rows.push(row); else if (rec.points > rows[i].points) rows[i] = row;
+  store.set(key, rows.slice(-50));
+  if (ident.db && ident.uid) {
+    try {
+      var ref = ident.db.doc('board_c' + r.cls + '/' + ident.uid);
+      var cur = await timeout(ref.get(), 8000);
+      var prev = cur.exists ? cur.data() : null;
+      if (!prev || rec.points > (Number(prev.points) || 0)) {
+        var body = Object.assign({}, rec, { at: Date.now() });
+        await timeout(ref.set(body), 8000);
+      } else if (prev.name !== rec.name) {
+        await timeout(ref.update({ name: rec.name }), 8000);
+      }
+      return true;
+    } catch(e){ return false; }
+  }
+  return false;
+}
+
+/* ---------- navigation ---------- */
+function updateNav(){
+  document.getElementById('tab-home').setAttribute('aria-current', (S.view === 'board') ? 'false' : 'page');
+  document.getElementById('tab-board').setAttribute('aria-current', S.view === 'board' ? 'page' : 'false');
+}
+function show(view){
+  S.view = view;
+  stopTimer();
+  app.replaceChildren();
+  ({ home: viewHome, quiz: viewQuiz, result: viewResult, board: viewBoard })[view]();
+  updateNav();
+  try { window.scrollTo(0, 0); } catch(e){}
+}
+document.getElementById('tab-home').addEventListener('click', function(){ if (S.view !== 'quiz') show('home'); });
+document.getElementById('tab-board').addEventListener('click', function(){ if (S.view !== 'quiz') show('board'); });
+
+/* ---------- home ---------- */
+function viewHome(){
+  var nm = h('input', { id: 'nm', class: 'inp', type: 'text', maxlength: '24', placeholder: 'Apna naam likho', value: S.name, autocomplete: 'off', 'aria-label': 'Aapka naam' });
+  nm.addEventListener('input', function(){ S.name = nm.value; store.set('cq_name', S.name); });
+  var chips = h('div', { class: 'chips' });
+  var info = h('p', { class: 'note' });
+  var tiles = [];
+  function sync(){
+    tiles.forEach(function(t, i){ t.setAttribute('aria-pressed', String(i + 1 === S.cls)); });
+    chips.replaceChildren.apply(chips, subjectsOf(S.cls).map(function(s){ return h('span', { class: 'chip', text: s }); }));
+    var mins = Math.max(3, Math.round(12 * limitOf(S.cls) * 0.7 / 60));
+    info.textContent = '12 sawal, har sawal par ' + limitOf(S.cls) + ' second, lagbhag ' + mins + ' minute.';
+  }
+  var grid = h('div', { class: 'cls-grid', role: 'group', 'aria-label': 'Class chuno' });
+  for (var c = 1; c <= 12; c++) (function(c){
+    var best = store.get('cq_best_' + c, null);
+    var t = h('button', { class: 'cls', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Class ' + c,
+      onclick: function(){ S.cls = c; S.boardCls = c; store.set('cq_cls', c); sync(); } },
+      h('b', { text: String(c) }), h('small', { text: best != null ? 'best ' + best + '%' : 'Class' }));
+    tiles.push(t); grid.appendChild(t);
+  })(c);
+
+  var main = h('section', { class: 'glass hero' },
+    h('h1', null, 'Apni class chuno. ', h('em', { text: 'Apna rank dekho.' })),
+    h('p', { class: 'lede', text: 'Har class ke 12 MCQ, 4 subjects. Test ke baad milega % report, class mein rank aur roz kitni mehnat karni hai uska plan.' }),
+    h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'nm', text: 'Naam' }), nm),
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Class' }), grid),
+    h('span', { class: 'lbl', text: 'Is class ke subjects' }), chips,
+    h('div', { class: 'start-row' },
+      h('button', { class: 'btn', type: 'button', onclick: startTest }, 'Test shuru karo'),
+      info));
+  var feats = h('aside', { class: 'feat' },
+    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('report')), h('h3', { text: '% Report' }), h('p', { text: 'Score, level aur subject-wise accuracy. Galat jawab ka review bhi.' })),
+    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('rank')), h('h3', { text: 'Class rank' }), h('p', { text: 'Apni class ke dusre students ke saath rank aur percentile.' })),
+    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('plan')), h('h3', { text: 'Mehnat plan' }), h('p', { text: 'Roz ke minutes, weak subject ke hisaab se. Agla target bhi.' })));
+  app.appendChild(h('div', { class: 'home' }, main, feats));
+  sync();
+}
+
+/* ---------- quiz ---------- */
+function buildQs(c){
+  var subs = subjectsOf(c), raw = CL[c].q, out = [];
+  for (var s = 0; s < subs.length; s++){
+    shuffle(raw.slice(s * 3, s * 3 + 3)).forEach(function(r){
+      var opts = shuffle([r[1], r[2], r[3], r[4]]);
+      out.push({ s: s, q: r[0], opts: opts, ans: opts.indexOf(r[1]), right: r[1] });
+    });
+  }
+  return out;
+}
+function startTest(){
+  S.name = (S.name || '').trim();
+  store.set('cq_name', S.name);
+  S.qs = buildQs(S.cls); S.idx = 0; S.answers = []; S.limit = limitOf(S.cls); S.result = null;
+  show('quiz');
+}
+function stopTimer(){ if (S.timer) { clearInterval(S.timer); S.timer = null; } }
+function viewQuiz(){ renderQ(); }
+function renderQ(){
+  var q = S.qs[S.idx], subs = subjectsOf(S.cls);
+  S.locked = false;
+  var segs = h('div', { class: 'segs', 'aria-hidden': 'true' }, S.qs.map(function(_, i){
+    var cls = 'seg';
+    if (i < S.idx) cls += S.answers[i].ok ? ' ok' : ' bad'; else if (i === S.idx) cls += ' cur';
+    return h('i', { class: cls });
+  }));
+  var tnum = h('div', { class: 'tnum', 'aria-label': 'Bacha hua time' });
+  var tfill = h('div', { class: 'tfill' });
+  var opts = h('div', { class: 'opts', role: 'group', 'aria-label': 'Options' }, q.opts.map(function(o, i){
+    return h('button', { class: 'opt', type: 'button', 'data-i': String(i), onclick: function(){ choose(i); } },
+      h('span', { class: 'k', text: 'ABCD'.charAt(i) }), h('span', { class: 'tx', text: o }));
+  }));
+  var foot = h('div', { class: 'qfoot' }, h('span', { class: 'note', text: 'Keyboard: A B C D ya 1 2 3 4' }));
+  var card = h('section', { class: 'glass qcard' },
+    h('span', { class: 'lbl', text: 'Sawal ' + (S.idx + 1) }),
+    h('h2', { class: 'qtext', text: q.q }), opts, foot);
+  app.replaceChildren(h('div', { class: 'quiz' },
+    h('div', { class: 'qhead' },
+      h('div', { class: 'qmeta' }, h('span', { class: 'pill', text: 'Class ' + S.cls + ' · ' + subs[q.s] }), h('span', { class: 'qn', text: (S.idx + 1) + ' / ' + S.qs.length })),
+      tnum),
+    segs, h('div', { class: 'tline' }, tfill), card));
+  S.el = { tnum: tnum, tfill: tfill, opts: opts, foot: foot };
+  S.deadline = Date.now() + S.limit * 1000;
+  tick();
+  stopTimer();
+  S.timer = setInterval(tick, 200);
+}
+function tick(){
+  var ms = S.deadline - Date.now();
+  if (ms <= 0) { stopTimer(); timeUp(); return; }
+  var s = Math.ceil(ms / 1000);
+  S.el.tnum.textContent = s;
+  S.el.tfill.style.transform = 'scaleX(' + (ms / (S.limit * 1000)).toFixed(3) + ')';
+  var low = s <= 5;
+  S.el.tnum.classList.toggle('low', low);
+  S.el.tfill.classList.toggle('low', low);
+}
+function reveal(sel){
+  var q = S.qs[S.idx];
+  Array.prototype.forEach.call(S.el.opts.children, function(b, i){
+    b.disabled = true;
+    if (i === q.ans) b.classList.add('ok');
+    else if (i === sel) b.classList.add('bad');
+    else b.classList.add('dim');
+  });
+}
+function afterAnswer(ok, timedOut, pts){
+  var last = S.idx === S.qs.length - 1;
+  var msg = timedOut ? 'Time khatam' : (ok ? 'Sahi jawab +' + pts : 'Galat jawab');
+  var nextBtn = h('button', { class: 'btn', type: 'button', onclick: nextQ }, last ? 'Result dekho' : 'Agla sawal');
+  S.el.foot.replaceChildren(h('span', { class: 'verdict ' + (ok ? 'ok' : 'bad'), role: 'status', text: msg }), nextBtn);
+  nextBtn.focus();
+}
+function choose(i){
+  if (S.locked) return;
+  S.locked = true; stopTimer();
+  var q = S.qs[S.idx];
+  var ms = Math.max(0, S.deadline - Date.now());
+  var ok = i === q.ans;
+  var pts = ok ? 100 + Math.round(50 * ms / (S.limit * 1000)) : 0;
+  S.answers[S.idx] = { sel: i, ok: ok, pts: pts, t: S.limit - ms / 1000 };
+  reveal(i);
+  afterAnswer(ok, false, pts);
+}
+function timeUp(){
+  if (S.locked) return;
+  S.locked = true;
+  S.answers[S.idx] = { sel: -1, ok: false, pts: 0, t: S.limit };
+  S.el.tnum.textContent = '0';
+  reveal(-1);
+  afterAnswer(false, true, 0);
+}
+function nextQ(){
+  S.idx++;
+  if (S.idx >= S.qs.length) finish(); else renderQ();
+}
+document.addEventListener('keydown', function(e){
+  if (S.view !== 'quiz' || S.locked || e.ctrlKey || e.metaKey || e.altKey) return;
+  var map = { '1': 0, '2': 1, '3': 2, '4': 3, a: 0, b: 1, c: 2, d: 3 };
+  var k = String(e.key).toLowerCase();
+  if (Object.prototype.hasOwnProperty.call(map, k) && map[k] < S.qs[S.idx].opts.length) { e.preventDefault(); choose(map[k]); }
+});
+
+/* ---------- result ---------- */
+function level(p){
+  if (p >= 90) return { t: 'Topper Zone', c: 'good', m: 'Zabardast! Aap top par ho. Bas consistency banaye rakho.' };
+  if (p >= 75) return { t: 'Strong Performer', c: 'accent', m: 'Bahut accha. Thodi si mehnat aur, aur aap top zone mein honge.' };
+  if (p >= 50) return { t: 'Rising Star', c: 'warm', m: 'Neev theek hai. Weak subject par focus karoge to score jaldi badhega.' };
+  if (p >= 30) return { t: 'Needs a Push', c: 'bad', m: 'Abhi basics pakke karne ka time hai. Roz thoda, par regular.' };
+  return { t: 'Fresh Start', c: 'bad', m: 'Koi baat nahi, shuruaat yahin se hoti hai. Chhote steps se chalo.' };
+}
+function subClass(p){ return p >= 75 ? 'good' : (p >= 50 ? 'warm' : 'bad'); }
+function makePlan(r){
+  var cls = r.cls, p = r.pct;
+  var mult = cls <= 5 ? 0.5 : (cls <= 8 ? 0.8 : (cls <= 10 ? 1 : 1.2));
+  var base = p >= 90 ? 60 : (p >= 75 ? 90 : (p >= 50 ? 135 : (p >= 30 ? 180 : 210)));
+  var total = Math.max(30, Math.round(base * mult / 15) * 15);
+  var ws = r.subs.map(function(s){ return 1 + (100 - s.pct) / 40; });
+  var sw = ws.reduce(function(a, b){ return a + b; }, 0);
+  var mins = ws.map(function(w){ return Math.max(5, Math.round(total * w / sw / 5) * 5); });
+  var diff = total - mins.reduce(function(a, b){ return a + b; }, 0);
+  mins[ws.indexOf(Math.max.apply(null, ws))] += diff;
+  var low = Math.min.apply(null, r.subs.map(function(s){ return s.pct; }));
+  var target = p >= 90 ? 100 : Math.min(100, Math.ceil((p + 15) / 5) * 5);
+  var routine;
+  if (p >= 90) routine = ['Tough aur application-based sawal try karo, sirf basics nahi.', 'Hafte mein 1 timed mock do aur har galti ka reason likho.', 'Kisi dost ko concept samjhao. Samjhane se concept pakka hota hai.'];
+  else if (p >= 75) routine = ['Roz 1 chapter revise karo aur 15 MCQ solve karo.', 'Speed par kaam karo: har sawal ' + Math.round(limitOf(cls) * 0.7) + ' second ke andar.', 'Hafte mein ek full mock test do.'];
+  else if (p >= 50) routine = ['Weak subject ko roz sabse pehla slot do, jab dimaag fresh ho.', 'Error notebook banao: galat sawal, sahi jawab, aur kyun galat hua.', 'Hafte mein 2 timed mock do aur score compare karo.'];
+  else routine = ['Roz 20 minute NCERT ya class notes se basics revise karo.', 'Weak subject ke 10 easy MCQ roz solve karo, jaldi mat karo.', 'Hafte ke end mein yahi test dobara do. Pehla target: ' + target + '%.'];
+  return {
+    total: total, week: total * 6, mins: mins, low: low, target: target,
+    need: Math.ceil(target / 100 * r.total), weeks: Math.max(1, Math.ceil((target - p) / 6)), routine: routine
+  };
+}
+async function finish(){
+  var total = S.qs.length;
+  var correct = S.answers.filter(function(a){ return a.ok; }).length;
+  var points = S.answers.reduce(function(a, x){ return a + x.pts; }, 0);
+  var secs = Math.round(S.answers.reduce(function(a, x){ return a + x.t; }, 0));
+  var pct = Math.round(correct / total * 100);
+  var subs = subjectsOf(S.cls).map(function(name, i){
+    var ok = 0;
+    S.qs.forEach(function(q, k){ if (q.s === i && S.answers[k].ok) ok++; });
+    return { name: name, ok: ok, n: 3, pct: Math.round(ok / 3 * 100) };
+  });
+  S.result = { cls: S.cls, name: S.name || 'Guest', total: total, correct: correct, points: points, secs: secs, pct: pct, subs: subs, qs: S.qs, answers: S.answers, rank: null };
+  var prev = store.get('cq_best_' + S.cls, null);
+  if (prev == null || pct > prev) store.set('cq_best_' + S.cls, pct);
+  show('result');
+  rankFlow(S.result);
+}
+function renderRank(k){
+  var kids = [h('span', { class: 'lbl', text: 'Aapka rank' }),
+    h('div', { class: 'rk' }, h('b', { text: '#' + k.rank }), h('span', { text: '/ ' + k.total }))];
+  if (k.total > 1) {
+    kids.push(h('div', { class: 'pbar', role: 'img', 'aria-label': k.pct + ' percent' }, h('i', { style: 'width:' + k.pct + '%' })));
+    kids.push(h('p', { text: 'Aap ' + k.pct + '% participants se aage ho.' }));
+  } else kids.push(h('p', { text: 'Abhi aap pehle participant ho.' }));
+  if (k.ghosts) kids.push(h('p', { class: 'note', text: 'Ranking mein benchmark scores bhi shamil hain. Ye sample hain, asli students nahi.' }));
+  kids.push(h('span', { class: 'status', text: k.shared ? (k.saved ? 'Shared leaderboard par save hua' : 'Shared leaderboard, save nahi ho paya') : 'Sirf is device ka leaderboard' }));
+  return kids;
+}
+async function rankFlow(r){
+  var slot = document.getElementById('rank-slot');
+  try {
+    var board = await fetchBoard(r.cls);
+    var myId = myIdFor(board, r.name);
+    var f = buildField(board.rows, myId);
+    var better = f.list.filter(function(o){ return o.points > r.points || (o.points === r.points && o.secs < r.secs); }).length;
+    var total = f.list.length + 1;
+    var beaten = total - 1 - better;
+    var k = { rank: better + 1, total: total, pct: total > 1 ? Math.round(beaten / (total - 1) * 100) : 100, ghosts: f.ghosts, shared: board.shared, saved: false };
+    r.rank = k;
+    if (S.result === r && slot) slot.replaceChildren.apply(slot, renderRank(k));
+    var saved = await saveBest(r, board.ident);
+    k.saved = saved;
+    if (S.result === r && slot && slot.isConnected) slot.replaceChildren.apply(slot, renderRank(k));
+  } catch(e){
+    if (slot) slot.replaceChildren(h('p', { class: 'note', text: 'Rank abhi nahi nikal paya. Leaderboard tab se dobara dekho.' }));
+  }
+}
+function reportText(r){
+  var p = makePlan(r), lv = level(r.pct);
+  var lines = [
+    'ClassRank Quiz - Class ' + r.cls,
+    'Naam: ' + r.name,
+    'Score: ' + r.correct + '/' + r.total + ' (' + r.pct + '%) - ' + lv.t
+  ];
+  if (r.rank) lines.push('Rank: #' + r.rank.rank + ' of ' + r.rank.total + ' (' + r.rank.pct + '% se aage)');
+  lines.push('Subject-wise: ' + r.subs.map(function(s){ return s.name + ' ' + s.pct + '%'; }).join(', '));
+  lines.push('Mehnat plan: roz ' + fmtMin(p.total) + ', hafte mein ' + fmtMin(p.week));
+  lines.push('Agla target: ' + p.target + '% (' + p.need + '/' + r.total + ' sahi), lagbhag ' + p.weeks + ' hafte');
+  return lines.join('\n');
+}
+function viewResult(){
+  var r = S.result, lv = level(r.pct), plan = makePlan(r);
+  var C = 2 * Math.PI * 58;
+  var ring = h('div', { class: 'ring ' + (lv.c === 'accent' ? '' : lv.c), role: 'img', 'aria-label': r.pct + ' percent score' });
+  var svg = svgEl('svg', { viewBox: '0 0 140 140' });
+  svg.appendChild(svgEl('circle', { class: 'tr', cx: 70, cy: 70, r: 58, fill: 'none', 'stroke-width': 11 }));
+  var pg = svgEl('circle', { class: 'pg', cx: 70, cy: 70, r: 58, fill: 'none', 'stroke-width': 11, 'stroke-linecap': 'round', 'stroke-dasharray': C.toFixed(2), 'stroke-dashoffset': (C * (1 - r.pct / 100)).toFixed(2) });
+  pg.style.setProperty('--c', C.toFixed(2));
+  svg.appendChild(pg);
+  ring.appendChild(svg);
+  ring.appendChild(h('div', { class: 'pv', text: r.pct + '%' }));
+
+  var hero = h('section', { class: 'glass card a-hero' },
+    h('div', { class: 'hero-r' }, ring,
+      h('div', { class: 'tx' },
+        h('span', { class: 'lbl', text: r.name + ' · Class ' + r.cls }),
+        h('h2', { text: lv.t }), h('p', { text: lv.m }))),
+    h('div', { class: 'stats' },
+      h('div', { class: 'stat' }, h('b', { text: r.correct + '/' + r.total }), h('span', { text: 'Sahi jawab' })),
+      h('div', { class: 'stat' }, h('b', { text: String(r.points) }), h('span', { text: 'Points' })),
+      h('div', { class: 'stat' }, h('b', { text: fmtSecs(r.secs) }), h('span', { text: 'Time laga' }))));
+
+  var rank = h('section', { class: 'glass card a-rank' }, h('div', { id: 'rank-slot' }, h('span', { class: 'lbl', text: 'Aapka rank' }), h('p', { class: 'note', text: 'Rank nikal raha hu...' })));
+
+  var subCard = h('section', { class: 'glass card a-subj' }, h('span', { class: 'lbl', text: 'Subject-wise report' }),
+    r.subs.map(function(s){
+      return h('div', { class: 'sub-row' },
+        h('span', { class: 'nm', text: s.name }),
+        h('div', { class: 'track', role: 'img', 'aria-label': s.pct + ' percent' }, h('i', { class: subClass(s.pct), style: 'width:' + s.pct + '%' })),
+        h('span', { class: 'sc', text: s.ok + '/' + s.n }));
+    }),
+    h('p', { class: 'note', text: r.subs.every(function(s){ return s.pct === 100; }) ? 'Saare subjects mein full marks. Shandaar!' : 'Sabse weak: ' + r.subs.filter(function(s){ return s.pct === plan.low; }).map(function(s){ return s.name; }).join(', ') + '.' }));
+
+  var split = h('div', { class: 'split' }, r.subs.map(function(s, i){
+    var weak = s.pct === plan.low && plan.low < 100;
+    var w = Math.round(plan.mins[i] / plan.total * 100);
+    return h('div', { class: 'sub-row' },
+      h('span', { class: 'nm' }, s.name, weak ? h('span', { class: 'tag', text: 'Focus' }) : null),
+      h('div', { class: 'track' }, h('i', { class: weak ? 'fx' : '', style: 'width:' + w + '%' })),
+      h('span', { class: 'sc', text: plan.mins[i] + 'm' }));
+  }));
+  var planCard = h('section', { class: 'glass card a-plan' },
+    h('span', { class: 'lbl', text: 'Mehnat plan' }),
+    h('div', { class: 'plan-big' }, fmtMin(plan.total), ' ', h('small', { text: 'roz' })),
+    h('p', { class: 'note', text: 'Hafte mein ' + fmtMin(plan.week) + ' (6 din padhai, 1 din rest). Class ' + r.cls + ' ke hisaab se.' }),
+    split,
+    h('ul', { class: 'routine' }, plan.routine.map(function(t){ return h('li', { text: t }); })),
+    h('div', { class: 'goal' }, r.pct >= 100
+      ? 'Aap 100% par ho. Ab agle level ke sawal try karo.'
+      : 'Agla target: ' + plan.target + '% (' + plan.need + '/' + r.total + ' sahi). Is plan par chale to lagbhag ' + plan.weeks + ' hafte mein.'));
+
+  var rv = h('section', { class: 'glass card a-rev' }, h('span', { class: 'lbl', text: 'Jawab review' }),
+    r.qs.map(function(q, i){
+      var a = r.answers[i];
+      var yours = a.sel < 0 ? 'Jawab nahi diya (time out)' : q.opts[a.sel];
+      return h('details', { class: 'rv' },
+        h('summary', null, h('span', { class: 'badge ' + (a.ok ? 'ok' : 'bad'), text: a.ok ? 'SAHI' : (a.sel < 0 ? 'TIME' : 'GALAT') }), h('span', { class: 'qq', text: (i + 1) + '. ' + q.q })),
+        h('p', { class: 'ans' }, 'Aapka jawab: ', h('b', { text: yours })),
+        a.ok ? null : h('p', { class: 'ans' }, 'Sahi jawab: ', h('b', { text: q.right })));
+    }));
+
+  var copyArea = h('div');
+  var actions = h('div', { class: 'actions' },
+    h('button', { class: 'btn', type: 'button', onclick: startTest }, 'Dobara try karo'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ S.boardCls = r.cls; show('board'); } }, 'Leaderboard dekho'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ doCopy(copyArea); } }, 'Report copy karo'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ show('home'); } }, 'Class badlo'));
+  app.appendChild(h('div', null, h('div', { class: 'res' }, hero, rank, subCard, planCard, rv), h('div', { style: 'margin-top:16px' }, actions, copyArea)));
+}
+function doCopy(box){
+  var text = reportText(S.result);
+  function fallback(){
+    var ta = h('textarea', { class: 'copybox', readonly: true, 'aria-label': 'Report text' });
+    ta.value = text;
+    box.replaceChildren(ta);
+    ta.focus(); ta.select();
+  }
+  try {
+    navigator.clipboard.writeText(text).then(function(){
+      box.replaceChildren(h('p', { class: 'note', role: 'status', text: 'Report copy ho gayi. Ab kahin bhi paste kar sakte ho.' }));
+    }, fallback);
+  } catch(e){ fallback(); }
+}
+
+/* ---------- leaderboard ---------- */
+function viewBoard(){
+  var cls = S.boardCls;
+  var list = h('section', { class: 'glass card' }, h('p', { class: 'skel', text: 'Leaderboard load ho raha hai...' }));
+  var pick = h('div', { class: 'pick', role: 'group', 'aria-label': 'Class chuno' });
+  for (var c = 1; c <= 12; c++) (function(c){
+    pick.appendChild(h('button', { class: 'cls', type: 'button', 'aria-pressed': String(c === cls), onclick: function(){ S.boardCls = c; show('board'); } }, h('b', { text: 'Class ' + c })));
+  })(c);
+  app.appendChild(h('div', { class: 'boardv' },
+    h('h1', { text: 'Class ' + cls + ' leaderboard' }),
+    h('p', { class: 'note', text: 'Points = sahi jawab + speed bonus. Barabari par kam time wala upar.' }),
+    pick, list));
+  (async function(){
+    var b = await fetchBoard(cls);
+    if (S.view !== 'board' || S.boardCls !== cls) return;
+    var myId = myIdFor(b, S.name);
+    var real = b.rows;
+    var all = sortRows(real.concat(real.length < 10 ? ghostRows() : []));
+    var shown = all.slice(0, 12);
+    var kids = [h('div', { class: 'lrow head' }, h('span', { text: 'Rank' }), h('span', { text: 'Naam' }), h('span', { style: 'text-align:right', text: '%' }), h('span', { style: 'text-align:right', text: 'Points' }))];
+    function row(o, rank){
+      return h('div', { class: 'lrow' + (o.id === myId ? ' me' : '') + (o.ghost ? ' ghost' : '') + (rank === 1 ? ' r1' : '') },
+        h('span', { class: 'rnk', text: '#' + rank }),
+        h('span', { class: 'who' }, o.name, o.id === myId ? h('em', { text: 'aap' }) : null, o.ghost ? h('em', { text: 'sample' }) : null),
+        h('span', { class: 'pc', text: o.pct + '%' }),
+        h('span', { class: 'pt', text: String(o.points) }));
+    }
+    shown.forEach(function(o, i){ kids.push(row(o, i + 1)); });
+    var mine = -1;
+    all.forEach(function(o, i){ if (o.id === myId) mine = i; });
+    if (mine >= 12) { kids.push(h('div', { class: 'gap', text: '...' })); kids.push(row(all[mine], mine + 1)); }
+    if (!real.length) kids.push(h('p', { class: 'note', style: 'margin-top:12px', text: 'Abhi koi asli score nahi hai. Pehla test do aur board par aao.' }));
+    kids.push(h('span', { class: 'status', text: b.shared ? 'Shared leaderboard, sab students ke scores' : 'Sirf is device ke scores' }));
+    if (!b.shared) kids.push(h('p', { class: 'note', style: 'margin-top:8px', text: 'Sabke saath rank ke liye page ko Contributor access ke saath share karo aur students ko sign in karke kholne do.' }));
+    list.replaceChildren.apply(list, kids);
+  })();
+}
+
+/* ---------- boot ---------- */
+getIdent();
+show('home');
+})();
+</script>
