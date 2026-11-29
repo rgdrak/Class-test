@@ -350,6 +350,38 @@ details.rv summary::-webkit-details-marker{display:none}
   .btn,.cls,.opt,.tfill,.glass::after{transition:none}
   .opt:hover:not(:disabled),.cls:hover{transform:none}
 }
+
+/* ===== NCERT setup + motion ===== */
+.stages{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}
+.stage{display:flex;align-items:center;gap:8px;padding:12px;border-radius:14px;border:1px solid var(--edge);background:var(--glass);cursor:pointer;font:600 14px var(--font-b);transition:transform .2s,border-color .2s,background .2s;animation:pop .45s both;text-align:left}
+.stage .em{font-size:24px;animation:floaty 3.5s ease-in-out infinite}
+.stage:hover{transform:translateY(-3px);border-color:var(--accent)}
+.stage[aria-pressed="true"]{border-color:var(--accent);background:var(--accent-soft);box-shadow:0 0 0 1px var(--accent),0 8px 26px var(--accent-soft)}
+.stage:focus-visible,.chipb:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.cls-grid.big{grid-template-columns:repeat(auto-fill,minmax(92px,1fr))}
+.cls{animation:pop .4s both}
+.cls.txt b{font-size:17px}
+.subjs{display:flex;flex-wrap:wrap;gap:8px}
+.chipb{padding:9px 15px;border-radius:99px;border:1px solid var(--edge);background:var(--glass);font:600 13.5px var(--font-b);cursor:pointer;transition:transform .2s,background .2s,border-color .2s;animation:pop .4s both}
+.chipb:hover{border-color:var(--accent);transform:translateY(-2px)}
+.chipb[aria-pressed="true"]{background:var(--accent);color:var(--on-accent);border-color:transparent;transform:scale(1.05)}
+.segc.wrapf{display:flex;flex-wrap:wrap}
+@keyframes pop{from{opacity:0;transform:scale(.8) translateY(8px)}}
+@keyframes shake{20%,60%{transform:translateX(-6px)}40%,80%{transform:translateX(6px)}}
+@keyframes slideIn{from{opacity:0;transform:translateX(24px)}}
+.qcard{animation:slideIn .4s cubic-bezier(.2,.7,.2,1) both}
+.opt.ok{animation:pop .45s both}
+.opt.bad{animation:shake .45s}
+.segs.many{gap:1px}.segs.many .seg{height:4px;border-radius:2px}
+.sub-row{grid-template-columns:minmax(0,130px) minmax(0,1fr) 48px}
+.loadv{max-width:520px;margin:6vh auto 0;padding:34px 24px;text-align:center;display:grid;gap:12px;justify-items:center}
+.orb.big{width:84px;height:84px;margin:10px}
+.orb.big i{animation:throb .8s ease-in-out infinite alternate}
+.loadv .pbar{width:100%}.loadv .pbar i{transition:width .5s;width:0}
+.loadv b{font:700 22px var(--font-m)}
+.quiz[data-nohi] .hbtn{display:none}
+.cf{position:fixed;top:-14px;width:9px;height:14px;border-radius:2px;pointer-events:none;z-index:70;animation:cfall linear forwards}
+@keyframes cfall{to{transform:translateY(108vh) rotate(720deg)}}
 </style>
 
 <div class="aurora" aria-hidden="true"><i></i><i></i><i></i><div class="floor"></div><canvas id="fx"></canvas></div>
@@ -638,8 +670,8 @@ var S = {
 };
 S.name = String(store.get('cq_name', '') || '');
 var savedCls = Number(store.get('cq_cls', 6));
-S.cls = (savedCls >= 1 && savedCls <= 12) ? savedCls : 6;
-S.boardCls = S.cls;
+S.cls = (savedCls >= -2 && savedCls <= 12) ? savedCls : 6;
+S.boardCls = Math.max(1, S.cls);
 S.hindi = !!store.get('cq_hindi', false);
 S.cleanup = null;
 
@@ -700,7 +732,7 @@ function buildField(rows, excludeId){
   return { list: real.concat(ghosts), ghosts: ghosts.length };
 }
 async function saveBest(r, ident){
-  var rec = { name: r.name, pct: r.pct, points: r.points, secs: r.secs, correct: r.correct, total: r.total };
+  var rec = { name: r.name, pct: r.pct, points: r.lp, secs: r.ls, correct: r.correct, total: r.total };
   var key = 'cq_local_' + r.cls, rows = store.get(key, []);
   var id = 'l:' + r.name.toLowerCase();
   var i = -1;
@@ -745,69 +777,249 @@ document.getElementById('tab-home').addEventListener('click', function(){ if (S.
 document.getElementById('tab-board').addEventListener('click', function(){ if (S.view !== 'quiz') show('board'); });
 document.getElementById('tab-tr').addEventListener('click', function(){ if (S.view !== 'quiz') show('tr'); });
 
+/* ---------- NCERT setup ---------- */
+var PRE = { '-2': 'Nursery', '-1': 'LKG', '0': 'UKG' };
+function clsName(c){ return c <= 0 ? PRE[c] : 'Class ' + c; }
+var STAGES = [
+  { e: '🧸', t: 'Nursery – UKG', cl: [-2, -1, 0] },
+  { e: '📒', t: 'Class 1 – 5', cl: [1, 2, 3, 4, 5] },
+  { e: '🔬', t: 'Class 6 – 10', cl: [6, 7, 8, 9, 10] },
+  { e: '🎓', t: 'Class 11 – 12', cl: [11, 12] }
+];
+var STREAMS = {
+  Science: ['Physics', 'Chemistry', 'Maths', 'Biology', 'English', 'Computer Science'],
+  Commerce: ['Accountancy', 'Business Studies', 'Economics', 'Maths', 'English'],
+  Arts: ['History', 'Political Science', 'Geography', 'Economics', 'Sociology', 'Psychology', 'English']
+};
+var SEMO = { Physics: '⚛️', Chemistry: '🧪', Maths: '➗', Biology: '🧬', English: '🔤', Hindi: '📖', EVS: '🌿', Science: '🔬', 'Social Science': '🌍', Accountancy: '📒', 'Business Studies': '💼', Economics: '📈', History: '🏛️', 'Political Science': '⚖️', Geography: '🗺️', Sociology: '👥', Psychology: '🧠', 'Computer Science': '💻' };
+function stageOf(c){ return c <= 0 ? 0 : (c <= 5 ? 1 : (c <= 10 ? 2 : 3)); }
+function subjList(c, st){
+  if (c <= 0) return ['English', 'Hindi', 'Maths', 'EVS'];
+  if (c <= 2) return ['Hindi', 'English', 'Maths'];
+  if (c <= 5) return ['Hindi', 'English', 'Maths', 'EVS'];
+  if (c <= 10) return ['Hindi', 'English', 'Maths', 'Science', 'Social Science'];
+  return STREAMS[st] || STREAMS.Science;
+}
+S.stream = STREAMS[store.get('cq_stream', 'Science')] ? store.get('cq_stream', 'Science') : 'Science';
+S.subject = String(store.get('cq_subj', '') || '');
+S.medium = store.get('cq_med', 'en') === 'hi' ? 'hi' : 'en';
+S.count = store.get('cq_n', 20) === 80 ? 80 : 20;
+S.topics = []; S.fb = 0;
+var genTok = 0;
+var PREQ = [
+  ["Which letter comes after A?", "B", "C", "D", "Z"], ["What is 1 + 1?", "2", "3", "1", "4"],
+  ["What colour is a ripe banana?", "Yellow", "Blue", "Red", "Black"], ["How many eyes do we have?", "2", "1", "3", "4"],
+  ["Which shape is a ball?", "Circle", "Square", "Triangle", "Star"], ["Which animal says 'meow'?", "Cat", "Dog", "Cow", "Duck"],
+  ["Which number comes after 4?", "5", "3", "6", "7"], ["Which fruit is red?", "Apple", "Banana", "Lemon", "Coconut"]
+];
+
 /* ---------- home ---------- */
 function viewHome(){
   var nm = h('input', { id: 'nm', class: 'inp', type: 'text', maxlength: '24', placeholder: 'Apna naam likho', value: S.name, autocomplete: 'off', 'aria-label': 'Aapka naam' });
   nm.addEventListener('input', function(){ S.name = nm.value; store.set('cq_name', S.name); });
-  var chips = h('div', { class: 'chips' });
   var info = h('p', { class: 'note' });
-  var tiles = [];
-  function sync(){
-    tiles.forEach(function(t, i){ t.setAttribute('aria-pressed', String(i + 1 === S.cls)); });
-    chips.replaceChildren.apply(chips, subjectsOf(S.cls).map(function(s){ return h('span', { class: 'chip', text: s }); }));
-    var mins = Math.max(3, Math.round(12 * limitOf(S.cls) * 0.7 / 60));
-    info.textContent = '12 sawal, har sawal par ' + limitOf(S.cls) + ' second, lagbhag ' + mins + ' minute.';
+  var stageBox = h('div', { class: 'stages', role: 'group', 'aria-label': 'Stage chuno' });
+  var clsBox = h('div', { class: 'cls-grid', role: 'group', 'aria-label': 'Class chuno' });
+  var streamBox = h('div', { class: 'segc' });
+  var streamField = h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Stream' }), streamBox);
+  var subjBox = h('div', { class: 'subjs', role: 'group', 'aria-label': 'Subject chuno' });
+  function seg(items, cur, on){
+    return items.map(function(it){ return h('button', { type: 'button', 'aria-pressed': String(it[0] === cur), onclick: function(){ on(it[0]); } }, it[1]); });
   }
-  var grid = h('div', { class: 'cls-grid', role: 'group', 'aria-label': 'Class chuno' });
-  for (var c = 1; c <= 12; c++) (function(c){
-    var best = store.get('cq_best_' + c, null);
-    var t = h('button', { class: 'cls', type: 'button', 'aria-pressed': 'false', 'aria-label': 'Class ' + c,
-      onclick: function(){ S.cls = c; S.boardCls = c; store.set('cq_cls', c); sync(); } },
-      h('b', { text: String(c) }), h('small', { text: best != null ? 'best ' + best + '%' : 'Class' }));
-    tiles.push(t); grid.appendChild(t);
-  })(c);
-
+  var medBox = h('div', { class: 'segc' }), cntBox = h('div', { class: 'segc' });
+  function sync(){
+    var st = stageOf(S.cls);
+    stageBox.replaceChildren.apply(stageBox, STAGES.map(function(g, i){
+      return h('button', { class: 'stage', type: 'button', 'aria-pressed': String(i === st), style: 'animation-delay:' + (i * 60) + 'ms',
+        onclick: function(){ if (i !== st) { S.cls = g.cl[0]; S.stream = S.stream; S.subject = ''; store.set('cq_cls', S.cls); sync(); } } },
+        h('span', { class: 'em', text: g.e }), g.t);
+    }));
+    clsBox.className = 'cls-grid' + (st === 0 ? ' big' : '');
+    clsBox.replaceChildren.apply(clsBox, STAGES[st].cl.map(function(c, i){
+      var best = store.get('cq_best_' + c, null);
+      return h('button', { class: 'cls' + (c <= 0 ? ' txt' : ''), type: 'button', 'aria-pressed': String(c === S.cls), style: 'animation-delay:' + (i * 45) + 'ms',
+        onclick: function(){ S.cls = c; S.boardCls = Math.max(1, c); S.subject = ''; store.set('cq_cls', c); sync(); } },
+        h('b', { text: c <= 0 ? PRE[c] : String(c) }), h('small', { text: best != null ? 'best ' + best + '%' : (c <= 0 ? 'Pre-school' : 'Class') }));
+    }));
+    streamField.style.display = st === 3 ? '' : 'none';
+    streamBox.replaceChildren.apply(streamBox, seg([['Science', '🔬 Science'], ['Commerce', '💼 Commerce'], ['Arts', '🎨 Arts']], S.stream, function(v){ S.stream = v; S.subject = ''; store.set('cq_stream', v); sync(); }));
+    var list = subjList(S.cls, S.stream);
+    if (list.indexOf(S.subject) < 0) S.subject = list[0];
+    store.set('cq_subj', S.subject);
+    subjBox.replaceChildren.apply(subjBox, list.map(function(s, i){
+      return h('button', { class: 'chipb', type: 'button', 'aria-pressed': String(s === S.subject), style: 'animation-delay:' + (i * 40) + 'ms',
+        onclick: function(){ S.subject = s; store.set('cq_subj', s); sync(); } }, (SEMO[s] || '📘') + ' ' + s);
+    }));
+    medBox.replaceChildren.apply(medBox, seg([['en', 'English Medium'], ['hi', 'हिन्दी माध्यम']], S.medium, function(v){ S.medium = v; store.set('cq_med', v); sync(); }));
+    cntBox.replaceChildren.apply(cntBox, seg([[20, '20 MCQ'], [80, '80 MCQ']], S.count, function(v){ S.count = v; store.set('cq_n', v); sync(); }));
+    var mins = Math.max(3, Math.round(S.count * limitOf(S.cls) * 0.7 / 60));
+    info.textContent = S.count + ' NCERT sawal, har sawal par ' + limitOf(S.cls) + ' second, lagbhag ' + mins + ' minute.';
+  }
   var main = h('section', { class: 'glass hero hud' },
-    h('h1', null, 'Apni class chuno. ', h('em', { text: 'Apna rank dekho.' })),
-    h('p', { class: 'lede', text: 'Har class ke 12 MCQ, 4 subjects. Test ke baad milega % report, class mein rank aur roz kitni mehnat karni hai uska plan.' }),
+    h('h1', null, 'NCERT test do. ', h('em', { text: 'Apna rank dekho.' })),
+    h('p', { class: 'lede', text: 'Nursery se Class 12 tak, har subject ke NCERT based MCQ. Medium chuno, 20 ya 80 sawal ka test do, phir % report, rank aur mehnat plan pao.' }),
     h('div', { class: 'field' }, h('label', { class: 'lbl', for: 'nm', text: 'Naam' }), nm),
-    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Class' }), grid),
-    h('span', { class: 'lbl', text: 'Is class ke subjects' }), chips,
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Medium' }), medBox),
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Stage' }), stageBox),
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Class' }), clsBox),
+    streamField,
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Subject' }), subjBox),
+    h('div', { class: 'field' }, h('span', { class: 'lbl', text: 'Test length' }), cntBox),
     h('div', { class: 'start-row' },
       h('button', { class: 'btn', type: 'button', onclick: startTest }, 'Test shuru karo'),
       info));
   var feats = h('aside', { class: 'feat' },
-    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('report')), h('h3', { text: '% Report' }), h('p', { text: 'Score, level aur subject-wise accuracy. Galat jawab ka review bhi.' })),
+    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('report')), h('h3', { text: 'Chapter-wise report' }), h('p', { text: 'Score, level aur NCERT chapter ke hisaab se accuracy. Galat jawab ka review bhi.' })),
     h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('rank')), h('h3', { text: 'Class rank' }), h('p', { text: 'Apni class ke dusre students ke saath rank aur percentile.' })),
-    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('plan')), h('h3', { text: 'Mehnat plan' }), h('p', { text: 'Roz ke minutes, weak subject ke hisaab se. Agla target bhi.' })),
+    h('div', { class: 'glass' }, h('div', { class: 'ic' }, icon('plan')), h('h3', { text: 'Mehnat plan' }), h('p', { text: 'Roz ke minutes, weak chapter ke hisaab se. Agla target bhi.' })),
     h('button', { class: 'glass tile', type: 'button', onclick: function(){ show('tr'); } }, h('div', { class: 'ic' }, icon('globe')), h('h3', { text: 'English to Hindi' }), h('p', { text: 'Koi bhi word ya sentence likho, sahi Hindi mein turant translate.' })));
   app.appendChild(h('div', { class: 'home' }, cmdPanel(), main, feats));
   sync();
 }
 
-/* ---------- quiz ---------- */
-function buildQs(c){
-  var subs = subjectsOf(c), raw = CL[c].q, out = [];
-  for (var s = 0; s < subs.length; s++){
-    shuffle(raw.slice(s * 3, s * 3 + 3)).forEach(function(r){
-      var opts = shuffle([r[1], r[2], r[3], r[4]]);
-      out.push({ s: s, q: r[0], opts: opts, ans: opts.indexOf(r[1]), right: r[1] });
-    });
+/* ---------- NCERT question generation ---------- */
+function genPrompt(c, stream, subj, n, med, part, parts){
+  var lang = subj === 'Hindi' ? 'Hindi (Devanagari)' : (subj === 'English' ? 'English' : (med === 'hi' ? 'Hindi (Devanagari script; keep formulas, symbols and standard terms accurate)' : 'English'));
+  var who = c <= 0 ? clsName(c) + ' pre-school children (NCERT Foundational Stage / Jadui Pitara level: letters, numbers, colours, shapes, animals, rhymes, our surroundings; very simple)' : clsName(c) + (c >= 11 ? ' ' + stream + ' stream' : '');
+  return 'You are an expert NCERT teacher. Write ' + n + ' multiple-choice questions for ' + who + ', subject: ' + subj + ', strictly based on the NCERT textbook(s) for this class (chapters, examples, exercises). ' +
+    'This is batch ' + part + ' of ' + parts + ': focus on the ' + part + 'th portion of ' + parts + ' equal portions of the textbook so batches cover different chapters. Language: ' + lang + '. ' +
+    'Mix easy, medium and a few harder questions suited to the class. Each question has exactly 4 distinct options and exactly one correct option; vary the correct position. ' +
+    'Reply with only one JSON object: {"items":[{"q": string, "o": [4 strings], "a": index 0-3 of the correct option, "t": the NCERT chapter name (max 4 words, same language)}]}';
+}
+function okItem(x){
+  return x && typeof x.q === 'string' && x.q.trim() && Array.isArray(x.o) && x.o.length === 4 && Number.isInteger(x.a) && x.a >= 0 && x.a < 4 &&
+    new Set(x.o.map(function(s){ return String(s).trim(); })).size === 4;
+}
+function ri(a, b){ return a + Math.floor(Math.random() * (b - a + 1)); }
+function mk(q, right, wrongs, t){
+  var w = []; wrongs.forEach(function(x){ x = String(x); if (x !== String(right) && w.indexOf(x) < 0) w.push(x); });
+  var k = 1; while (w.length < 3) { var y = String(Number(right) + k * (k % 2 ? 1 : -1) * Math.ceil(k / 2)); if (!isNaN(Number(right)) && y !== String(right) && w.indexOf(y) < 0) w.push(y); k++; if (k > 20) break; }
+  return { q: q, o: [String(right)].concat(w.slice(0, 3)), a: 0, t: t };
+}
+function genMath(c, k){
+  var out = [], tries = 0;
+  while (out.length < k && tries++ < k * 6) {
+    var a, b, r, t = 'Number Sense', q;
+    if (c <= 0) { a = ri(1, 5); b = ri(1, 5); q = 'What is ' + a + ' + ' + b + '?'; r = a + b; out.push(mk(q, r, [r + 1, r - 1, r + 2], 'Counting')); continue; }
+    if (c <= 2) { a = ri(5, 40); b = ri(1, 20); if (ri(0, 1)) { q = a + ' + ' + b + ' = ?'; r = a + b; } else { q = (a + b) + ' − ' + b + ' = ?'; r = a; } out.push(mk(q, r, [r + 1, r - 1, r + 10, r - 10], 'Addition & Subtraction')); continue; }
+    if (c <= 5) { a = ri(2, 12); b = ri(2, 12); if (ri(0, 1)) { q = a + ' × ' + b + ' = ?'; r = a * b; } else { q = (a * b) + ' ÷ ' + a + ' = ?'; r = b; } out.push(mk(q, r, [r + 1, r - 1, r + a, r - 2], 'Multiplication & Division')); continue; }
+    if (c <= 8) { a = ri(2, 20); b = ri(1, 9) * 10; var m = ri(0, 2); if (m === 0) { q = 'What is ' + (b) + '% of ' + (a * 10) + '?'; r = b * a / 10; } else if (m === 1) { q = 'What is the square of ' + a + '?'; r = a * a; } else { q = 'Solve: x + ' + a + ' = ' + (a + b) + '. x = ?'; r = b; } out.push(mk(q, r, [r + 2, r - 2, r + 10, r * 2], 'Arithmetic & Algebra')); continue; }
+    if (c <= 10) { a = ri(2, 15); b = ri(2, 9); var m2 = ri(0, 2); if (m2 === 0) { q = 'What is the square root of ' + (a * a) + '?'; r = a; } else if (m2 === 1) { q = 'Solve: ' + b + 'x = ' + (a * b) + '. x = ?'; r = a; } else { q = 'Sum of first ' + b + ' natural numbers = ?'; r = b * (b + 1) / 2; } out.push(mk(q, r, [r + 1, r - 1, r + 3, r * 2], 'Algebra & Number Systems')); continue; }
+    a = ri(2, 6); b = ri(2, 9); if (ri(0, 1)) { q = 'd/dx (x^' + a + ') = ?'; out.push({ q: q, o: [a + 'x^' + (a - 1), 'x^' + (a - 1), a + 'x^' + a, (a + 1) + 'x^' + a], a: 0, t: 'Calculus' }); } else { q = 'log₂(' + Math.pow(2, b) + ') = ?'; r = b; out.push(mk(q, r, [r + 1, r - 1, r * 2], 'Logarithms')); }
   }
   return out;
 }
-function startTest(){
-  S.name = (S.name || '').trim();
-  store.set('cq_name', S.name);
-  S.qs = buildQs(S.cls); S.idx = 0; S.answers = []; S.limit = limitOf(S.cls); S.result = null;
+function genLetters(k){
+  var L = 'ABCDEFGHIJKLMNOPQRSTUVWXY', out = [];
+  for (var i = 0; i < k; i++) { var p = ri(0, 23), r = L[p + 1]; var w = [L[p], L[Math.min(24, p + 2)], L[(p + 5) % 25]]; out.push(mk('Which letter comes after ' + L[p] + '?', r, w, 'Alphabets')); }
+  return out;
+}
+function fallbackItems(c, subj){
+  if (subj === 'Maths') return genMath(c, 80);
+  if (c <= 0 && subj === 'English') return genLetters(30).concat(fallbackBase(c, subj));
+  return fallbackBase(c, subj);
+}
+function fallbackBase(c, subj){
+  var raw = c <= 0 ? (subj === 'EVS' ? [PREQ[2], PREQ[3], PREQ[5], PREQ[7]] : []) : (CL[c] ? CL[c].q : []);
+  if (CL[c]) { var i = SUBJ[CL[c].g].indexOf(subj === 'Social Science' ? 'Social Sc.' : subj); raw = i >= 0 ? raw.slice(i * 3, i * 3 + 3) : []; }
+  return raw.map(function(r){ return { q: r[0], o: [r[1], r[2], r[3], r[4]], a: 0, t: subj }; });
+}
+function packQs(items){
+  var freq = {};
+  items.forEach(function(x){ freq[x.t] = (freq[x.t] || 0) + 1; });
+  var top = Object.keys(freq).sort(function(a, b){ return freq[b] - freq[a]; }).slice(0, 6);
+  var topics = top.slice();
+  if (items.some(function(x){ return top.indexOf(x.t) < 0; })) topics.push('Other');
+  return { topics: topics, qs: items.map(function(x){
+    var ti = top.indexOf(x.t); if (ti < 0) ti = topics.length - 1;
+    var right = String(x.o[x.a]), opts = shuffle(x.o.map(String));
+    return { s: ti, q: x.q.trim(), opts: opts, ans: opts.indexOf(right), right: right };
+  }) };
+}
+var LOAD_TIPS = ['Sawal NCERT chapters se bante hain.', 'Har sawal par time limit hai. Jaldi aur sahi dono.', 'Jitna jaldi sahi jawab, utne zyada points.', 'Galat jawab ka review result mein milega.', 'Keyboard se A B C D dabakar bhi answer kar sakte ho.'];
+async function startTest(){
+  S.name = (S.name || '').trim(); store.set('cq_name', S.name);
+  var token = ++genTok, n = S.count, c = S.cls, subj = S.subject, stream = S.stream, med = S.medium;
+  stopTimer(); S.view = 'load'; ERRS.length = 0;
+  var bar = h('i'), cnt = h('b', { text: '0 / ' + n }), tip = h('p', { class: 'note', text: LOAD_TIPS[0] });
+  app.replaceChildren(h('section', { class: 'glass loadv hud' },
+    h('div', { class: 'orb big busy' }, h('i')),
+    h('h2', { text: 'NCERT ke sawal ban rahe hain...' }),
+    h('p', { class: 'note', text: clsName(c) + ' · ' + subj + ' · ' + (med === 'hi' ? 'Hindi medium' : 'English medium') }),
+    h('div', { class: 'pbar' }, bar), cnt, tip));
+  var ti = 0, tt = setInterval(function(){ ti = (ti + 1) % LOAD_TIPS.length; tip.textContent = LOAD_TIPS[ti]; }, 2600);
+  var got = [], seen = {}, errs = 0;
+  var status = h('p', { class: 'note' }); cnt.after(status);
+  function prog(){ bar.style.width = Math.min(100, got.length / n * 100) + '%'; cnt.textContent = Math.min(n, got.length) + ' / ' + n; }
+  function take(d){
+    var arr = Array.isArray(d) ? d : (d && (d.items || d.questions)) || [], added = 0;
+    arr.forEach(function(x){
+      if (!okItem(x)) return;
+      var k = x.q.trim().toLowerCase();
+      if (seen[k]) return; seen[k] = 1; added++;
+      got.push({ q: x.q, o: x.o.map(String), a: x.a, t: String(x.t || subj).slice(0, 40) });
+    });
+    return added;
+  }
+  async function one(i, parts){
+    var pr = genPrompt(c, stream, subj, 10, med, i + 1, parts), ok = 0;
+    try { ok = take(await askAI(pr, {})); } catch(e){}
+    if (!ok) {
+      try { var sm = await getSample(); if (sm) ok = take(await sm.json(pr, { modelTier: 'quick' })); else ERRS.push('Claude: sample capability nahi mili'); } catch(e){ ERRS.push('Claude: ' + ((e && (e.code || e.message)) || 'error')); }
+    }
+    if (!ok) errs++;
+    prog();
+  }
+  for (var round = 0; round < 4 && got.length < n && token === genTok; round++) {
+    var need = Math.ceil((n - got.length) / 10), parts = Math.max(need, Math.ceil(n / 10)), base = round * 3;
+    if (round) status.textContent = 'AI slow hai, dobara koshish ' + (round + 1) + '/4...';
+    var jobs = [];
+    for (var j = 0; j < need; j++) jobs.push((base + j) % parts);
+    var q2 = jobs.slice();
+    async function w(){ while (q2.length) { await one(q2.shift(), parts); } }
+    await Promise.all([w(), w()]);
+  }
+  clearInterval(tt);
+  var fb = 0;
+  if (got.length < n) fallbackItems(c, subj).forEach(function(x){ var k = x.q.toLowerCase(); if (got.length < n && !seen[k]) { seen[k] = 1; got.push(x); fb++; } });
+  if (token !== genTok || S.view !== 'load') return;
+  if (!got.length) {
+    var uniq = ERRS.filter(function(x, i){ return ERRS.indexOf(x) === i; }).slice(0, 6);
+    app.replaceChildren(h('section', { class: 'glass loadv hud' },
+      h('h2', { text: 'AI se sawal nahi aa paye' }),
+      h('p', { class: 'note', text: clsName(c) + ' · ' + subj + ' ke liye abhi koi NCERT sawal nahi bana. Galat subject ke sawal dikhana theek nahi, isliye test nahi shuru kiya.' }),
+      h('p', { class: 'note', text: 'Wajah: ' + (uniq.length ? uniq.join(' | ') : 'pata nahi chala') }),
+      h('div', { class: 'actions' },
+        h('button', { class: 'btn', type: 'button', onclick: startTest }, 'Dobara try karo'),
+        h('button', { class: 'btn ghost', type: 'button', onclick: function(){ show('home'); } }, 'Wapas jao'))));
+    return;
+  }
+  if (got.length < n) toast('AI nahi chala. Is subject ke sirf ' + got.length + ' built-in sawal mile.');
+  var pk = packQs(shuffle(got).slice(0, n));
+  S.fb = fb; S.topics = pk.topics; S.qs = pk.qs; S.idx = 0; S.answers = []; S.limit = limitOf(S.cls); S.result = null;
+  S.hindi = med === 'hi' ? fb > 0 : S.hindi;
+  S.subject = subj;
   show('quiz');
+}
+function confetti(){
+  var cols = ['#3de0ff', '#ffb547', '#3ddc97', '#ff6b81', '#ffffff'];
+  for (var i = 0; i < 46; i++) {
+    var s = document.createElement('span');
+    s.className = 'cf';
+    s.style.left = (Math.random() * 100) + 'vw';
+    s.style.background = cols[i % cols.length];
+    s.style.animationDuration = (2.2 + Math.random() * 2.2) + 's';
+    s.style.animationDelay = (Math.random() * 0.8) + 's';
+    document.body.appendChild(s);
+    setTimeout((function(el){ return function(){ el.remove(); }; })(s), 5600);
+  }
 }
 function stopTimer(){ if (S.timer) { clearInterval(S.timer); S.timer = null; } }
 function viewQuiz(){ renderQ(); }
 function renderQ(){
-  var q = S.qs[S.idx], subs = subjectsOf(S.cls);
+  var q = S.qs[S.idx];
   S.locked = false;
-  var segs = h('div', { class: 'segs', 'aria-hidden': 'true' }, S.qs.map(function(_, i){
+  var segs = h('div', { class: 'segs' + (S.qs.length > 30 ? ' many' : ''), 'aria-hidden': 'true' }, S.qs.map(function(_, i){
     var cls = 'seg';
     if (i < S.idx) cls += S.answers[i].ok ? ' ok' : ' bad'; else if (i === S.idx) cls += ' cur';
     return h('i', { class: cls });
@@ -824,9 +1036,9 @@ function renderQ(){
   var card = h('section', { class: 'glass qcard hud' },
     h('span', { class: 'lbl', text: 'Sawal ' + (S.idx + 1) }),
     h('h2', { class: 'qtext' }, q.q, h('span', { class: 'hi' })), opts, foot);
-  app.replaceChildren(h('div', { class: 'quiz' },
+  app.replaceChildren(h('div', { class: 'quiz', 'data-nohi': (S.medium === 'hi' && !S.fb) ? '1' : false },
     h('div', { class: 'qhead' },
-      h('div', { class: 'qmeta' }, h('span', { class: 'pill', text: 'Class ' + S.cls + ' · ' + subs[q.s] }), h('span', { class: 'qn', text: (S.idx + 1) + ' / ' + S.qs.length })),
+      h('div', { class: 'qmeta' }, h('span', { class: 'pill', text: clsName(S.cls) + ' · ' + S.subject }), h('span', { class: 'pill', text: S.topics[q.s] }), h('span', { class: 'qn', text: (S.idx + 1) + ' / ' + S.qs.length })),
       h('div', { class: 'qright' }, hbtn, tnum)),
     segs, h('div', { class: 'tline' }, tfill), card));
   S.el = { tnum: tnum, tfill: tfill, opts: opts, foot: foot, card: card };
@@ -929,12 +1141,12 @@ async function finish(){
   var points = S.answers.reduce(function(a, x){ return a + x.pts; }, 0);
   var secs = Math.round(S.answers.reduce(function(a, x){ return a + x.t; }, 0));
   var pct = Math.round(correct / total * 100);
-  var subs = subjectsOf(S.cls).map(function(name, i){
-    var ok = 0;
-    S.qs.forEach(function(q, k){ if (q.s === i && S.answers[k].ok) ok++; });
-    return { name: name, ok: ok, n: 3, pct: Math.round(ok / 3 * 100) };
+  var subs = S.topics.map(function(name, i){
+    var ok = 0, n = 0;
+    S.qs.forEach(function(q, k){ if (q.s === i) { n++; if (S.answers[k].ok) ok++; } });
+    return { name: name, ok: ok, n: n, pct: n ? Math.round(ok / n * 100) : 0 };
   });
-  S.result = { cls: S.cls, name: S.name || 'Guest', total: total, correct: correct, points: points, secs: secs, pct: pct, subs: subs, qs: S.qs, answers: S.answers, rank: null };
+  S.result = { cls: S.cls, name: S.name || 'Guest', total: total, correct: correct, points: points, secs: secs, pct: pct, subs: subs, qs: S.qs, answers: S.answers, rank: null, subject: S.subject, lp: Math.round(points * 12 / total), ls: Math.round(secs * 12 / total) };
   var prev = store.get('cq_best_' + S.cls, null);
   if (prev == null || pct > prev) store.set('cq_best_' + S.cls, pct);
   var hist = store.get('cq_hist', []);
@@ -942,6 +1154,7 @@ async function finish(){
   store.set('cq_hist', hist.slice(-60));
   show('result');
   rankFlow(S.result);
+  if (pct >= 75) confetti();
 }
 function renderRank(k){
   var kids = [h('span', { class: 'lbl', text: 'Aapka rank' }),
@@ -960,7 +1173,7 @@ async function rankFlow(r){
     var board = await fetchBoard(r.cls);
     var myId = myIdFor(board, r.name);
     var f = buildField(board.rows, myId);
-    var better = f.list.filter(function(o){ return o.points > r.points || (o.points === r.points && o.secs < r.secs); }).length;
+    var better = f.list.filter(function(o){ return o.points > r.lp || (o.points === r.lp && o.secs < r.ls); }).length;
     var total = f.list.length + 1;
     var beaten = total - 1 - better;
     var k = { rank: better + 1, total: total, pct: total > 1 ? Math.round(beaten / (total - 1) * 100) : 100, ghosts: f.ghosts, shared: board.shared, saved: false };
@@ -976,12 +1189,12 @@ async function rankFlow(r){
 function reportText(r){
   var p = makePlan(r), lv = level(r.pct);
   var lines = [
-    'ClassRank Quiz - Class ' + r.cls,
+    'ClassRank NCERT Quiz - ' + clsName(r.cls) + ' ' + r.subject,
     'Naam: ' + r.name,
     'Score: ' + r.correct + '/' + r.total + ' (' + r.pct + '%) - ' + lv.t
   ];
   if (r.rank) lines.push('Rank: #' + r.rank.rank + ' of ' + r.rank.total + ' (' + r.rank.pct + '% se aage)');
-  lines.push('Subject-wise: ' + r.subs.map(function(s){ return s.name + ' ' + s.pct + '%'; }).join(', '));
+  lines.push('Chapter-wise: ' + r.subs.map(function(s){ return s.name + ' ' + s.pct + '%'; }).join(', '));
   lines.push('Mehnat plan: roz ' + fmtMin(p.total) + ', hafte mein ' + fmtMin(p.week));
   lines.push('Agla target: ' + p.target + '% (' + p.need + '/' + r.total + ' sahi), lagbhag ' + p.weeks + ' hafte');
   return lines.join('\n');
@@ -1001,7 +1214,7 @@ function viewResult(){
   var hero = h('section', { class: 'glass card a-hero' },
     h('div', { class: 'hero-r' }, ring,
       h('div', { class: 'tx' },
-        h('span', { class: 'lbl', text: r.name + ' · Class ' + r.cls }),
+        h('span', { class: 'lbl', text: r.name + ' · ' + clsName(r.cls) + ' · ' + r.subject }),
         h('h2', { text: lv.t }), h('p', { text: lv.m }))),
     h('div', { class: 'stats' },
       h('div', { class: 'stat' }, h('b', { text: r.correct + '/' + r.total }), h('span', { text: 'Sahi jawab' })),
@@ -1010,7 +1223,7 @@ function viewResult(){
 
   var rank = h('section', { class: 'glass card a-rank' }, h('div', { id: 'rank-slot' }, h('span', { class: 'lbl', text: 'Aapka rank' }), h('p', { class: 'note', text: 'Rank nikal raha hu...' })));
 
-  var subCard = h('section', { class: 'glass card a-subj' }, h('span', { class: 'lbl', text: 'Subject-wise report' }),
+  var subCard = h('section', { class: 'glass card a-subj' }, h('span', { class: 'lbl', text: 'Chapter-wise report' }),
     r.subs.map(function(s){
       return h('div', { class: 'sub-row' },
         h('span', { class: 'nm', text: s.name }),
@@ -1030,7 +1243,7 @@ function viewResult(){
   var planCard = h('section', { class: 'glass card a-plan' },
     h('span', { class: 'lbl', text: 'Mehnat plan' }),
     h('div', { class: 'plan-big' }, fmtMin(plan.total), ' ', h('small', { text: 'roz' })),
-    h('p', { class: 'note', text: 'Hafte mein ' + fmtMin(plan.week) + ' (6 din padhai, 1 din rest). Class ' + r.cls + ' ke hisaab se.' }),
+    h('p', { class: 'note', text: 'Hafte mein ' + fmtMin(plan.week) + ' (6 din padhai, 1 din rest). ' + clsName(r.cls) + ' ke hisaab se.' }),
     split,
     h('ul', { class: 'routine' }, plan.routine.map(function(t){ return h('li', { text: t }); })),
     h('div', { class: 'goal' }, r.pct >= 100
@@ -1050,9 +1263,9 @@ function viewResult(){
   var copyArea = h('div');
   var actions = h('div', { class: 'actions' },
     h('button', { class: 'btn', type: 'button', onclick: startTest }, 'Dobara try karo'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ S.boardCls = r.cls; show('board'); } }, 'Leaderboard dekho'),
+    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ S.boardCls = Math.max(1, r.cls); show('board'); } }, 'Leaderboard dekho'),
     h('button', { class: 'btn ghost', type: 'button', onclick: function(){ doCopy(copyArea); } }, 'Report copy karo'),
-    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ show('home'); } }, 'Class badlo'));
+    h('button', { class: 'btn ghost', type: 'button', onclick: function(){ show('home'); } }, 'Class / subject badlo'));
   app.appendChild(h('div', null, h('div', { class: 'res' }, hero, rank, subCard, planCard, rv), h('div', { style: 'margin-top:16px' }, actions, copyArea)));
 }
 function doCopy(box){
@@ -1157,6 +1370,7 @@ function cmdPanel(){
 
 /* ---------- translation engine: Gemini > Groq > OpenRouter > Claude > MyMemory ---------- */
 var ENG = { name: 'ready' };
+var ERRS = [];
 var sampleP = null, dictP = null, hiCache = {};
 /* NOTE: keys yahan front-end me hain, isliye koi bhi page source me dekh sakta hai. Public site par daalne se pehle proxy use karo. */
 var AI_KEYS = {
@@ -1215,6 +1429,7 @@ async function askAI(prompt, o){
       if (d) { ENG.name = P.name; lastGood = P.id; store.set('cq_engine', P.id); return d; }
     } catch(e){
       w.done();
+      ERRS.push(P.name + ': ' + ((e && (e.message || e.name)) || 'error'));
       if (o.signal && o.signal.aborted) throw { code: 'cancelled' };
     }
   }
